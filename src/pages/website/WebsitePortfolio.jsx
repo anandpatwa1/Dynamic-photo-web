@@ -1,3 +1,5 @@
+import { portfolioUploads } from '@/services/portfolioUploads';
+import { mergePortfolioGallery } from '@/services/portfolioUploadQueue';
 import { ImageCropModal } from '@/components/profile/ImageCropModal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, Plus, Star, Trash2 } from 'lucide-react';
@@ -89,6 +91,7 @@ export const WebsitePortfolio = () => {
   const [driveLinks, setDriveLinks] = useState({});
   // Keep each photo's own shape (recommended) instead of cropping to a frame.
   const [keepShape, setKeepShape] = useState(true);
+  const [dragAlbum, setDragAlbum] = useState(null);
   // Import by link only (photos stay in Drive) instead of copying to Cloudinary.
   const [linkOnly, setLinkOnly] = useState(false);
   // { key, done, total, label } while photos are uploading or being copied.
@@ -112,6 +115,11 @@ export const WebsitePortfolio = () => {
     load();
   }, [load]);
 
+  useEffect(() => portfolioUploads.onSaved(item => {
+    setItems(current => current.map(entry => mergePortfolioGallery(entry, item)));
+    setEditing(current => mergePortfolioGallery(current, item));
+  }), []);
+
   const create = async () => {
     if (!cover && !draft.coverDriveUrl.trim()) {
       toast.error('A cover image is required (upload one or paste a Google Drive link).');
@@ -130,12 +138,16 @@ export const WebsitePortfolio = () => {
       setCreating(false);setEditing(created.item);
       try {
         for (const album of draftAlbums) {
-          const result = await websiteApi.portfolio.createAlbum(created.item._id, { title: album.title, videoUrl: album.videoUrl });
+          const vUrls = videoLinks(album.videoLinks || album.videoUrl);
+          const result = await websiteApi.portfolio.createAlbum(created.item._id, {
+            title: album.title,
+            videoUrl: vUrls[0] || '',
+            videoUrls: vUrls,
+          });
           setEditing(result.item);
           if (album.files?.length) {
             const savedAlbum = result.item.albums[result.item.albums.length - 1];
-            const uploaded = await websiteApi.portfolio.addGallery(created.item._id, album.files.map(file => ({file, slot: 'galleryPortrait', alt: draft.title, albumId: savedAlbum._id, keepShape: true})));
-            setEditing(uploaded.item);
+            portfolioUploads.enqueue({ portfolioId: created.item._id, title: `${draft.title} — ${album.title}`, entries: album.files.map(file => ({file, slot: 'galleryPortrait', alt: draft.title, albumId: savedAlbum._id, keepShape: true})) });
           }
         }
       } catch(error) {
@@ -185,7 +197,18 @@ export const WebsitePortfolio = () => {
       });
       let saved = item;
       for (const album of editing.albums || []) {
-        saved = (await websiteApi.portfolio.updateAlbum(editing._id, album._id, {title: album.title, videoUrl: album.videoUrl || '',videoTitle:album.videoTitle || '',videoPosterUrl:album.videoPosterUrl || '',description:album.description || ''})).item;
+        const vUrls = videoLinks(
+          album.videoLinks ??
+          [...new Set([album.videoUrl, ...(album.videoUrls || [])].filter(Boolean))].join('\n')
+        );
+        saved = (await websiteApi.portfolio.updateAlbum(editing._id, album._id, {
+          title: album.title,
+          videoUrl: vUrls[0] || '',
+          videoUrls: vUrls,
+          videoTitle: album.videoTitle || '',
+          videoPosterUrl: album.videoPosterUrl || '',
+          description: album.description || '',
+        })).item;
       }
       setEditing(saved);
       toast.success('Details saved.');
@@ -207,37 +230,33 @@ export const WebsitePortfolio = () => {
   };
 
   const addGalleryImages = async (fileList, albumId) => {
-    const files = Array.from(fileList ?? []);
-    if (files.length === 0) return;
-
-    setSaving(true);
-    setProgress({ key: albumId ?? 'general', done: 0, total: files.length, label: 'Uploading' });
+    if (saving || !editing) return;
+    const selectedFiles = Array.from(fileList ?? []);
+    const files = selectedFiles.filter(file => ['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
+    if (files.length !== selectedFiles.length) toast.error('Only JPG, PNG and WEBP photos are supported.');
+    if (!files.length) return;
+    const target = editing;
+    const slot = gallerySlot;
+    const prepared = [];
+    // Cropping needs input; only this preparation phase holds the editor open.
+    if (!keepShape) setSaving(true);
     try {
-      const prepared=[];
-      for(const file of files){
-        const selected=keepShape ? file : await new Promise(resolve=>{cropResolver.current=resolve;setGalleryCrop(file)});
-        if(selected)prepared.push(selected);
+      for (const file of files) {
+        const selected = keepShape ? file : await new Promise(resolve => {
+          cropResolver.current = resolve;
+          setGalleryCrop(file);
+        });
+        if (selected) prepared.push(selected);
       }
-      if(!prepared.length)return;
-      const entries = prepared.map((file) => ({ file, slot: gallerySlot, alt: editing.title, albumId, keepShape: true }));
-      const { item } = await websiteApi.portfolio.addGallery(editing._id, entries, {
-        onProgress: (done, total) => setProgress({ key: albumId ?? 'general', done, total, label: 'Uploading' }),
+      if (!prepared.length) return;
+      portfolioUploads.enqueue({
+        portfolioId: target._id,
+        title: `${target.title} — ${target.albums?.find(album => album._id === albumId)?.title || 'Gallery'}`,
+        entries: prepared.map(file => ({ file, slot, alt: target.title, albumId, keepShape: true })),
       });
-      setEditing(item);
-      toast.success(`${prepared.length} image${prepared.length > 1 ? 's' : ''} added.`);
-      await load();
-    } catch (error) {
-      toast.error(error?.response?.data?.message ?? 'Those images could not be added.');
-      // Photos sent before the failure are already saved; show them.
-      try {
-        const { item } = await websiteApi.portfolio.get(editing._id);
-        setEditing(item);
-      } catch {
-        // Keep the previous view; the toast above already explains the failure.
-      }
+      toast.success('Photos queued. You can close this editor and continue working.');
     } finally {
       setSaving(false);
-      setProgress(null);
     }
   };
 
@@ -314,10 +333,17 @@ export const WebsitePortfolio = () => {
 
   const saveAlbum = async (album) => {
     try {
+      const vUrls = videoLinks(
+        album.videoLinks ??
+        [...new Set([album.videoUrl, ...(album.videoUrls || [])].filter(Boolean))].join('\n')
+      );
       const { item } = await websiteApi.portfolio.updateAlbum(editing._id, album._id, {
         title: album.title,
-        videoUrl: album.videoUrl,
-        videoTitle: album.videoTitle || '', videoPosterUrl: album.videoPosterUrl || '', description: album.description || '',
+        videoUrl: vUrls[0] || '',
+        videoUrls: vUrls,
+        videoTitle: album.videoTitle || '',
+        videoPosterUrl: album.videoPosterUrl || '',
+        description: album.description || '',
       });
       setEditing(item);
       toast.success('Album saved.');
@@ -535,12 +561,12 @@ export const WebsitePortfolio = () => {
           )}
 
           <Card>
-            <CardHeader><CardTitle>Shoot albums</CardTitle><Button size="sm" icon={Plus} disabled={saving} onClick={() => setDraftAlbums(current => [...current, {title: '', videoUrl: ''}])}>Add album</Button></CardHeader>
+            <CardHeader><CardTitle>Shoot albums</CardTitle><Button size="sm" icon={Plus} disabled={saving} onClick={() => setDraftAlbums(current => [...current, {title: '', videoLinks: '', videoUrl: ''}])}>Add album</Button></CardHeader>
             <CardBody className="space-y-4">
               <p className="text-sm text-ink-500">Set up your albums now. Choose photos and video links for each album.</p>
               {draftAlbums.map((album, index) => <div key={index} className="space-y-2 rounded-xl border p-3">
                 <Input label="Album name" value={album.title} onChange={e => setDraftAlbums(current => current.map((a,i) => i === index ? {...a,title:e.target.value} : a))}/>
-                <Input label="Video link (optional)" value={album.videoUrl} onChange={e => setDraftAlbums(current => current.map((a,i) => i === index ? {...a,videoUrl:e.target.value} : a))}/>
+                <Textarea label="Video links (optional, one per line)" rows={2} placeholder="YouTube, Google Drive or video links (one per line)" value={album.videoLinks ?? album.videoUrl ?? ''} onChange={e => setDraftAlbums(current => current.map((a,i) => i === index ? {...a,videoLinks:e.target.value,videoUrl:e.target.value} : a))}/>
                 <label className="block text-sm">Album photos<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={saving} className="mt-2 block w-full" onChange={e => { const files = Array.from(e.target.files || []); setDraftAlbums(current => current.map((a,i) => i === index ? {...a,files} : a)); }}/></label>
                 <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraftAlbums(current => current.filter((_,i) => i !== index))}>Remove album</Button>
               </div>)}
@@ -560,6 +586,7 @@ export const WebsitePortfolio = () => {
 
       {/* Edit */}
       <Modal
+        animated={false}
         open={Boolean(editing)}
         onClose={() => { if (!saving) setEditing(null); }}
         closeOnBackdrop={!saving}
@@ -697,43 +724,72 @@ export const WebsitePortfolio = () => {
 
                 {(editing.albums ?? []).map((album) => (
                   <div key={album._id} className="space-y-4 rounded-xl border border-ink-200 p-4">
-                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
-                      <Input
-                        label="Album name"
-                        value={album.title}
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                      <div className="flex-1">
+                        <Input
+                          label="Album name"
+                          value={album.title}
+                          onChange={(event) =>
+                            setEditing((current) => ({
+                              ...current,
+                              albums: current.albums.map((entry) =>
+                                entry._id === album._id ? { ...entry, title: event.target.value } : entry,
+                              ),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button size="sm" onClick={() => saveAlbum(album)}>
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={Trash2}
+                          aria-label={`Delete ${album.title}`}
+                          className="text-danger-600"
+                          onClick={() => setDeletingAlbum(album)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Textarea
+                        label="Video links (optional, one per line for multiple videos)"
+                        rows={2}
+                        placeholder="YouTube, Google Drive or video links (one per line)"
+                        value={
+                          album.videoLinks ??
+                          [...new Set([album.videoUrl, ...(album.videoUrls || [])].filter(Boolean))].join('\n')
+                        }
                         onChange={(event) =>
                           setEditing((current) => ({
                             ...current,
                             albums: current.albums.map((entry) =>
-                              entry._id === album._id ? { ...entry, title: event.target.value } : entry,
+                              entry._id === album._id
+                                ? {
+                                    ...entry,
+                                    videoLinks: event.target.value,
+                                    videoUrls: videoLinks(event.target.value),
+                                    videoUrl: videoLinks(event.target.value)[0] || '',
+                                  }
+                                : entry,
                             ),
                           }))
                         }
                       />
-                      <Input
-                        label="Video link (optional)"
-                        value={album.videoUrl ?? ''}
-                        placeholder="YouTube or Google Drive video link"
-                        onChange={(event) =>
-                          setEditing((current) => ({
-                            ...current,
-                            albums: current.albums.map((entry) =>
-                              entry._id === album._id ? { ...entry, videoUrl: event.target.value } : entry,
-                            ),
-                          }))
-                        }
-                      />
-                      <Button size="sm" onClick={() => saveAlbum(album)}>
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={Trash2}
-                        aria-label={`Delete ${album.title}`}
-                        className="text-danger-600"
-                        onClick={() => setDeletingAlbum(album)}
-                      />
+                      {videoLinks(
+                        album.videoLinks ??
+                        [...new Set([album.videoUrl, ...(album.videoUrls || [])].filter(Boolean))].join('\n')
+                      ).length > 1 && (
+                        <p className="text-2xs text-ink-500 font-mono">
+                          {videoLinks(
+                            album.videoLinks ??
+                            [...new Set([album.videoUrl, ...(album.videoUrls || [])].filter(Boolean))].join('\n')
+                          ).length} videos added to this album
+                        </p>
+                      )}
                     </div>
 
                     <Textarea label="Album introduction (optional)" value={album.description || ''} onChange={e => setEditing(current=>({...current,albums:current.albums.map(a=>a._id===album._id?{...a,description:e.target.value}:a)}))}/>
@@ -742,21 +798,41 @@ export const WebsitePortfolio = () => {
                       <Input label="Album film thumbnail URL (optional)" value={album.videoPosterUrl || ''} placeholder="https://res.cloudinary.com/…" onChange={e=>setEditing(current=>({...current,albums:current.albums.map(a=>a._id===album._id?{...a,videoPosterUrl:e.target.value}:a)}))}/>
                     </div>
 
-                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-300 bg-ink-50/60 py-6 text-center">
+                    <label
+                      onDragOver={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.dataTransfer.dropEffect = saving ? 'none' : 'copy';
+                        if (!saving) setDragAlbum(album._id);
+                      }}
+                      onDragLeave={event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) setDragAlbum(null);
+                      }}
+                      onDrop={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setDragAlbum(null);
+                        if (!saving) addGalleryImages(event.dataTransfer.files, album._id);
+                      }}
+                      style={dragAlbum === album._id ? { borderColor: '#b98735', backgroundColor: '#fff7e6' } : undefined}
+                      className="relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-300 bg-ink-50/60 py-6 text-center focus-within:ring-2 focus-within:ring-brand-500">
                       <Plus className="h-5 w-5 text-ink-400" aria-hidden="true" />
                       <span className="text-sm font-medium text-ink-700">
-                        {saving ? 'Working…' : `Add photos to ${album.title}`}
+                        {saving ? 'Working…' : dragAlbum === album._id ? `Drop photos into ${album.title}` : `Add photos to ${album.title}`}
                       </span>
                       <span className="text-xs text-ink-500">
                         {keepShape
-                          ? 'Photos keep their own shape. Large camera files are supported.'
+                          ? 'Drag photos here or click to browse. Photos keep their own shape. Large camera files are supported.'
                           : `Photos are cropped to a fixed frame. ${GALLERY_SLOTS.find((s) => s.value === gallerySlot)?.label}`}
                       </span>
                       <input
                         type="file"
                         multiple
                         accept="image/jpeg,image/png,image/webp"
-                        className="sr-only"
+                        // Keep the native picker inside its visible control. A clipped,
+                        // unpositioned input makes Chrome scroll the outer modal on focus.
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                        aria-label={`Add photos to ${album.title}`}
                         disabled={saving}
                         onChange={(event) => {
                           const chosen = event.target.files;

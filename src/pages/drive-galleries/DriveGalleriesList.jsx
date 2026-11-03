@@ -88,10 +88,15 @@ export const DriveGalleriesList = () => {
   const handleTogglePublish = async (gallery) => {
     try {
       const res = await driveGalleryApi.togglePublish(gallery._id);
-      toast.success(res?.message || 'Status updated');
+      const nextStatus =
+        res?.publicationStatus ||
+        res?.data?.publicationStatus ||
+        (gallery.publicationStatus === 'published' ? 'draft' : 'published');
+
+      toast.success(res?.message || `Gallery ${nextStatus === 'published' ? 'published' : 'moved to draft'}`);
       setGalleries((prev) =>
         prev.map((g) =>
-          g._id === gallery._id ? { ...g, publicationStatus: res.data.publicationStatus } : g,
+          g._id === gallery._id ? { ...g, publicationStatus: nextStatus } : g,
         ),
       );
     } catch (err) {
@@ -103,7 +108,12 @@ export const DriveGalleriesList = () => {
     try {
       const res = await driveGalleryApi.duplicateGallery(gallery._id);
       toast.success('Gallery duplicated as Draft');
-      navigate(CRM.driveGalleryEdit(res.data._id));
+      const targetId = res?._id || res?.data?._id;
+      if (targetId) {
+        navigate(CRM.driveGalleryEdit(targetId));
+      } else {
+        fetchGalleries();
+      }
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Could not duplicate gallery');
     }

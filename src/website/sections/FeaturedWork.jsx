@@ -17,7 +17,7 @@ export const FeaturedWork = () => {
   const destination = card => {
     if (card.href && !['#portfolio','/#portfolio'].includes(card.href)) return card.href;
     const category = portfolio?.categories?.find(c => c.id !== 'all' && normalize(c.label) === normalize(card.title));
-    return category ? `/?category=${encodeURIComponent(category.id)}#portfolio` : '/#contact';
+    return category ? `/portfolio?category=${encodeURIComponent(category.id)}` : '/portfolio';
   };
   if (!featured) return null;
 
@@ -44,8 +44,8 @@ export const FeaturedWork = () => {
             </Reveal>
 
             <Reveal delay={240} className="mt-9">
-              <SiteButton href={featured.ctaHref ?? '#portfolio'} variant="ghost">
-                {featured.ctaLabel}
+              <SiteButton href={featured.ctaHref && featured.ctaHref !== '#portfolio' ? featured.ctaHref : '/portfolio'} variant="ghost">
+                {featured.ctaLabel || 'Explore Portfolio'}
               </SiteButton>
             </Reveal>
           </div>

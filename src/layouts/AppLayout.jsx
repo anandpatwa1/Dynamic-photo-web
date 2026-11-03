@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { PortfolioUploadStatus } from '@/components/website/PortfolioUploadStatus';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,6 +18,7 @@ export const AppLayout = () => {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-paper">
+      <PortfolioUploadStatus />
       <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-68">

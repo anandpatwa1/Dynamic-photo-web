@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { publicApi } from '../api/publicApi';
+import { PageSEO } from '../components/PageSEO';
 
 const FUNCTION_PRESETS = [
   'Wedding Day',
@@ -306,6 +307,23 @@ export const PackageCustomizer = () => {
 
   return (
     <div className="min-h-screen bg-site-paper text-site-ink">
+      <PageSEO
+        title="Customize Your Wedding Photography Package | Dynamic Photography"
+        description="Build and customize your personalized wedding photography package. Select dates, ceremonies, candid photographers, cinematic films, and luxury photo albums."
+        path="/customize"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'Wedding Photography Package Customizer',
+          description: 'Interactive builder to select dates, photography coverage, cinematic films, and deliverables.',
+          url: 'https://dynamic.photography/customize',
+          provider: {
+            '@type': 'LocalBusiness',
+            name: options.studio?.name || 'Dynamic Photography',
+            url: 'https://dynamic.photography',
+          },
+        }}
+      />
       {/* Header bar */}
       <header className="sticky top-0 z-30 border-b border-site-line bg-site-paper/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">

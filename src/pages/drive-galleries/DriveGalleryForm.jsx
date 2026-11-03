@@ -195,13 +195,14 @@ export const DriveGalleryForm = () => {
     try {
       setSlugStatus({ checking: true, available: true, message: '' });
       const res = await driveGalleryApi.checkSlug(raw, id || null);
+      const slugData = res?.data || res || {};
       setSlugStatus({
         checking: false,
-        available: res.data?.available ?? true,
-        message: res.data?.reason || '',
+        available: slugData?.available ?? true,
+        message: slugData?.reason || '',
       });
-      if (res.data?.normalized) {
-        setFormData((prev) => ({ ...prev, slug: res.data.normalized }));
+      if (slugData?.normalized) {
+        setFormData((prev) => ({ ...prev, slug: slugData.normalized }));
       }
     } catch {
       setSlugStatus({ checking: false, available: true, message: '' });
@@ -257,26 +258,27 @@ export const DriveGalleryForm = () => {
     try {
       setValidatingFolder(true);
       const res = await driveGalleryApi.validateFolder(formData.driveFolderUrl);
-      setFolderValidation(res.data);
-      if (res.data?.samplePhotos?.length > 0) {
-        setPreviewPhotos(res.data.samplePhotos);
-        setTotalPhotosCount(res.data.photoCount || res.data.samplePhotos.length);
-        if (!formData.coverImage?.thumbnailUrl && res.data.firstPhoto) {
+      const valData = res?.data || res || {};
+      setFolderValidation(valData);
+      if (valData?.samplePhotos?.length > 0) {
+        setPreviewPhotos(valData.samplePhotos);
+        setTotalPhotosCount(valData.photoCount || valData.samplePhotos.length);
+        if (!formData.coverImage?.thumbnailUrl && valData.firstPhoto) {
           setFormData((prev) => ({
             ...prev,
             coverImage: {
-              fileId: res.data.firstPhoto.fileId,
+              fileId: valData.firstPhoto.fileId,
               thumbnailUrl:
-                res.data.firstPhoto.thumbnailUrl ||
-                `https://lh3.googleusercontent.com/d/${res.data.firstPhoto.fileId}=w1000`,
+                valData.firstPhoto.thumbnailUrl ||
+                `https://lh3.googleusercontent.com/d/${valData.firstPhoto.fileId}=w1000`,
               viewUrl:
-                res.data.firstPhoto.viewUrl ||
-                `https://lh3.googleusercontent.com/d/${res.data.firstPhoto.fileId}=w2500`,
+                valData.firstPhoto.viewUrl ||
+                `https://lh3.googleusercontent.com/d/${valData.firstPhoto.fileId}=w2500`,
             },
           }));
         }
       }
-      toast.success(res.message || 'Google Drive folder connected!');
+      toast.success(res?.message || valData?.message || 'Google Drive folder connected!');
     } catch (err) {
       setFolderValidation({
         valid: false,

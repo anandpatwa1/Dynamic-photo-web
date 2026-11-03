@@ -129,7 +129,7 @@ export const PortfolioDetail = () => {
   if (!item) return <Skeleton />;
 
   // An album with no photos and no film would only print a lonely heading.
-  const albums = (item.albums ?? []).filter((album) => album.images?.length || album.videoUrl);
+  const albums = (item.albums ?? []).filter((album) => album.images?.length || album.videoUrl || album.videoUrls?.length);
   const coverRatio = TILE_RATIOS[item.span] || TILE_RATIOS.std;
   const films = [...new Set([item.videoUrl, ...(item.videoUrls || [])].filter(Boolean))];
   const filmInfo = url => item.filmDetails?.find(film=>film.url===url) || {};
@@ -179,17 +179,37 @@ export const PortfolioDetail = () => {
 
         {albums.length > 0 ? (
           <div className="mt-16 grid gap-x-6 gap-y-16 md:grid-cols-2 sm:mt-20">
-            {albums.map((album) => (
-              <section id={`album-${album.id}`} key={album.id} className={album.images?.length ? "md:col-span-2" : "min-w-0"}>
-                <Reveal>
-                  <h2 className="break-words font-serif text-site-h2 font-light text-site-ink">{album.title}</h2>
-                </Reveal>
-                <p className="mt-3 text-sm text-site-muted">{album.images?.length ? `${album.images.length} photographs` : 'Film collection'}</p>
-                {album.description && <p className="mt-4 max-w-2xl whitespace-pre-line text-site-body">{album.description}</p>}
-                {album.videoUrl && <div className={`mt-7 ${album.images?.length ? "md:w-1/2 md:pr-3" : ""}`}><VideoPlayer url={album.videoUrl} label={album.videoTitle || `Watch ${album.title} video`} posterUrl={album.videoPosterUrl}/>{album.videoTitle && <p className="mt-3 font-serif text-xl text-site-ink">{album.videoTitle}</p>}</div>}
-                <Gallery images={album.images} />
-              </section>
-            ))}
+            {albums.map((album) => {
+              const albumVideos = [...new Set([album.videoUrl, ...(album.videoUrls || [])].filter(Boolean))];
+              return (
+                <section id={`album-${album.id}`} key={album.id} className={album.images?.length ? "md:col-span-2" : "min-w-0"}>
+                  <Reveal>
+                    <h2 className="break-words font-serif text-site-h2 font-light text-site-ink">{album.title}</h2>
+                  </Reveal>
+                  <p className="mt-3 text-sm text-site-muted">{album.images?.length ? `${album.images.length} photographs` : (albumVideos.length > 1 ? `${albumVideos.length} films` : 'Film collection')}</p>
+                  {album.description && <p className="mt-4 max-w-2xl whitespace-pre-line text-site-body">{album.description}</p>}
+                  {albumVideos.length > 0 && (
+                    <div className={`mt-7 ${albumVideos.length > 1 ? 'grid gap-5 md:grid-cols-2' : (album.images?.length ? 'md:w-1/2 md:pr-3' : '')}`}>
+                      {albumVideos.map((vUrl, vIdx) => (
+                        <div key={vUrl} className="min-w-0">
+                          <VideoPlayer
+                            url={vUrl}
+                            label={album.videoTitle ? (albumVideos.length > 1 ? `${album.videoTitle} — Film ${vIdx + 1}` : album.videoTitle) : `Watch ${album.title} video`}
+                            posterUrl={album.videoPosterUrl}
+                          />
+                          {album.videoTitle && (
+                            <p className="mt-3 font-serif text-xl text-site-ink">
+                              {albumVideos.length > 1 ? `${album.videoTitle} — Film ${vIdx + 1}` : album.videoTitle}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <Gallery images={album.images} />
+                </section>
+              );
+            })}
             {looseGallery.length > 0 && (
               <section className="md:col-span-2">
                 <Reveal>

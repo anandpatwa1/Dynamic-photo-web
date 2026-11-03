@@ -42,8 +42,13 @@ export const EnquiryProvider = ({ children }) => {
   return <EnquiryContext.Provider value={value}>{children}</EnquiryContext.Provider>;
 };
 
+const DEFAULT_ENQUIRY = Object.freeze({
+  selectedPackageId: '',
+  setSelectedPackageId: () => {},
+  enquireAbout: () => {},
+});
+
 export const useEnquiry = () => {
   const context = useContext(EnquiryContext);
-  if (!context) throw new Error('useEnquiry must be used inside <EnquiryProvider>');
-  return context;
+  return context || DEFAULT_ENQUIRY;
 };

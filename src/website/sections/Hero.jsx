@@ -91,7 +91,7 @@ export const Hero = () => {
               asset={slide}
               // Only the visible slide is described; the others are hidden from
               // assistive tech, so announcing their alt text would be noise.
-              alt={i === index ? undefined : ''}
+              alt={i === index ? (slide?.alt || 'Wedding Photographer in Indore — Dynamic Photography') : ''}
               ratio="auto"
               priority={i === 0}
               sizes="100vw"
@@ -118,8 +118,9 @@ export const Hero = () => {
             </p>
 
             <h1 className="mt-6 font-serif font-light text-white text-site-hero">
+              <span className="sr-only">Wedding Photographer in Indore – Dynamic Photography. </span>
               <span className="site-enter block" style={{ animationDelay: '120ms' }}>
-                {hero?.title}
+                {hero?.title || 'Wedding Photographer in Indore'}
               </span>
               {hero?.titleScript && (
                 <span
@@ -135,11 +136,11 @@ export const Hero = () => {
               className="site-enter mt-8 max-w-md text-site-eyebrow font-medium uppercase leading-relaxed text-white/85"
               style={{ animationDelay: '400ms' }}
             >
-              {hero?.subtitle}
+              {hero?.subtitle || 'Wedding & Pre-Wedding Photography in Indore'}
             </p>
 
             <div className="site-enter mt-10" style={{ animationDelay: '520ms' }}>
-              <SiteButton href={hero?.ctaHref ?? '#portfolio'} variant="outline">
+              <SiteButton href={hero?.ctaHref && hero.ctaHref !== '#portfolio' ? hero.ctaHref : '/portfolio'} variant="outline">
                 {hero?.ctaLabel ?? 'View Our Work'}
               </SiteButton>
             </div>

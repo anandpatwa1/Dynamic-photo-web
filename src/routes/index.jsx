@@ -8,6 +8,11 @@ import { CRM_BASE } from './paths';
 const PublicBookingCalendar = lazy(() => import('@/wedding-quote/pages/bookings/PublicBookingCalendar'));
 const PublicQuoteView = lazy(() => import('@/wedding-quote/pages/quotes/PublicQuoteView'));
 const PackageCustomizer = lazy(() => import('@/website/pages/PackageCustomizer').then((m) => ({ default: m.PackageCustomizer })));
+const PortfolioPage = lazy(() => import('@/website/pages/PortfolioPage'));
+const PackagesPage = lazy(() => import('@/website/pages/PackagesPage'));
+const ServicesPage = lazy(() => import('@/website/pages/ServicesPage'));
+const AboutPage = lazy(() => import('@/website/pages/AboutPage'));
+const ContactPage = lazy(() => import('@/website/pages/ContactPage'));
 const WeddingQrLanding = lazy(() => import('@/website/pages/WeddingQrLanding'));
 const DriveGalleryView = lazy(() => import('@/website/pages/DriveGalleryView'));
 const SiteRoot = lazy(() => import('@/website/SiteRoot'));
@@ -40,6 +45,13 @@ export const AppRoutes = () => (
     <Routes>
       <Route path="/booking-calendar/:slug" element={<PublicBookingCalendar />} />
       <Route path="/quote/:token" element={<PublicQuoteView />} />
+      <Route path="/portfolio" element={<PortfolioPage />} />
+      <Route path="/packages" element={<PackagesPage />} />
+      <Route path="/services" element={<ServicesPage />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/about-us" element={<AboutPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/contact-us" element={<ContactPage />} />
       <Route path="/customize" element={<PackageCustomizer />} />
       <Route path="/build-package" element={<PackageCustomizer />} />
       <Route path="/photos/:slug" element={<WeddingQrLanding />} />
