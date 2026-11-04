@@ -1,4 +1,4 @@
-import { dynamicPhotography as business } from '../../../../shared/dynamicPhotography';
+import { dynamicPhotography as business } from '../content/dynamicPhotography.js';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronUp, Clock, HelpCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';

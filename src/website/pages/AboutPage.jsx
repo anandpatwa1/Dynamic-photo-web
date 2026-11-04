@@ -1,4 +1,4 @@
-import { dynamicPhotography as business } from '../../../../shared/dynamicPhotography';
+import { dynamicPhotography as business } from '../content/dynamicPhotography.js';
 import { useMemo } from 'react';
 import { Award, Camera, Heart, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
