@@ -1,3 +1,4 @@
+import { dynamicPhotography as business } from '../../../../shared/dynamicPhotography';
 import { useMemo } from 'react';
 import { ArrowRight, BookOpen, Camera, Check, Film, Heart, Plane, Radio, Shield, Sparkles, Video } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -6,125 +7,26 @@ import { PageSEO } from '../components/PageSEO';
 import { Reveal } from '../components/Reveal';
 
 const SERVICES = [
-  {
-    id: 'candid',
-    title: 'Candid Wedding Photography',
-    eyebrow: 'Spontaneous & Emotional',
-    icon: Camera,
-    desc: 'Unscripted, raw emotions captured as they unfold. We blend into your celebrations to document tearful smiles, heartfelt hugs, and spontaneous bursts of laughter without stiff posing.',
-    deliverables: [
-      'High-resolution color-graded master images',
-      'Artistic black & white portraits',
-      'Unobtrusive, multi-angle coverage',
-      'Private online gallery with instant downloads',
-    ],
-  },
-  {
-    id: 'cinematic',
-    title: 'Cinematic Wedding Films',
-    eyebrow: 'Motion & Storytelling',
-    icon: Film,
-    desc: 'Feature-film quality wedding documentaries shot on high-end cinema cameras. Featuring licensed music scores, natural audio captures of vows and speeches, and rich color grading.',
-    deliverables: [
-      '3-5 minute Cinematic Teaser / Trailer',
-      '20-40 minute Extended Wedding Documentary',
-      'Ultra HD 4K master delivery',
-      'Vertical Instagram Reels delivered within 48 hours',
-    ],
-  },
-  {
-    id: 'pre-wedding',
-    title: 'Pre-Wedding & Couple Portraits',
-    eyebrow: 'Intimate & Scenic',
-    icon: Heart,
-    desc: 'A relaxed session before the wedding frenzy to capture your unique chemistry in breathtaking locations — from heritage palaces to scenic nature reserves and modern architectural backdrops.',
-    deliverables: [
-      'Multi-outfit creative portrait sessions',
-      'Scenic destination photography & film teaser',
-      'Save-the-date digital invitations',
-      'Display print portraits for wedding entrance',
-    ],
-  },
-  {
-    id: 'drone',
-    title: 'Drone Aerial Cinematography',
-    eyebrow: 'Sweeping Perspectives',
-    icon: Plane,
-    desc: 'Elevate your visual memories with sweeping 4K aerial shots of your wedding palace, baraat processions, fireworks, and open-air ceremonies piloted by certified drone operators.',
-    deliverables: [
-      '4K 60fps aerial cinema footage',
-      'Grand venue establishers & guest arrivals',
-      'Synchronized with ground cinematic cameras',
-      'Strict safety and weather compliance',
-    ],
-  },
-  {
-    id: 'traditional',
-    title: 'Traditional Photography & 4K Video',
-    eyebrow: 'Comprehensive Heritage',
-    icon: Video,
-    desc: 'Ensures no ritual or elder blessing goes undocumented. Complete, clear stage documentation, family group portraits, and sacred rituals recorded from start to finish.',
-    deliverables: [
-      'Complete sequence of rituals documented',
-      'Organized family portraits & guest coverage',
-      'Full-length ceremony recordings',
-      'Crystal-clear lighting setups for large halls',
-    ],
-  },
-  {
-    id: 'albums',
-    title: 'Handcrafted Heirloom Albums',
-    eyebrow: 'Tangible Keepsakes',
-    icon: BookOpen,
-    desc: 'Physical memories built to last generations. Premium flush-mount wedding albums handcrafted with Italian leatherette, velvet covers, metallic embossing, and archival museum-grade lay-flat paper.',
-    deliverables: [
-      'Flush-mount lay-flat panoramic spreads',
-      'Custom embossed leatherette or velvet covers',
-      'Scratch & moisture resistant archival sheets',
-      'Parent pocket albums & luxury presentation box',
-    ],
-  },
-  {
-    id: 'live',
-    title: 'Multi-Camera Live Streaming',
-    eyebrow: 'Global Reach',
-    icon: Radio,
-    desc: 'Connect family members and friends across the globe in real time. Private, high-definition broadcast of your pheras and reception with pristine direct audio feeds.',
-    deliverables: [
-      'Multi-camera switcher broadcast with graphics',
-      'Private password-protected YouTube / Web link',
-      'Direct soundboard audio integration',
-      'Full live recording delivered immediately',
-    ],
-  },
+  { id: 'wedding', title: 'Wedding Photography', eyebrow: 'Your celebration', icon: Camera,
+    desc: 'Wedding photography in Indore and across our service areas. Share your dates, venue and events so we can discuss coverage for your celebration.',
+    deliverables: ['Discuss your wedding events', 'Choose coverage through your package'] },
+  { id: 'candid', title: 'Candid Wedding Photography', eyebrow: 'People & moments', icon: Heart,
+    desc: 'Candid shoots focused on the people and moments of your wedding. Arpit handles candid photography within our team.',
+    deliverables: ['Candid photography', 'Coverage agreed in your booking'] },
+  { id: 'cinematic', title: 'Wedding Cinematography', eyebrow: 'Wedding films', icon: Film,
+    desc: 'Wedding cinematography with Kapil Rathod. Explore our uploaded films and discuss the film coverage you want for your events.',
+    deliverables: ['Cinematography', 'Film duration and delivery agreed with your package'] },
+  { id: 'pre-wedding', title: 'Pre-Wedding Photography', eyebrow: 'Before the wedding', icon: Camera,
+    desc: 'Pre-wedding photography and cinematic video. Our featured pre-wedding offer combines edited photos, countdown and save the date photos, a reel and a short film.',
+    deliverables: business.preWeddingOffer.includes },
 ];
 
 const STEPS = [
-  {
-    num: '01',
-    title: 'Discovery & Consultation',
-    desc: 'We discuss your wedding itinerary, decor themes, family dynamics, and preferred visual aesthetics.',
-  },
-  {
-    num: '02',
-    title: 'Bespoke Package & Planning',
-    desc: 'Select services or configure a custom package via our customizer with transparent pricing and deliverables.',
-  },
-  {
-    num: '03',
-    title: 'Event Day Mastery',
-    desc: 'Our senior crew arrives with top-tier cinema and photo equipment, executing without intruding on rituals.',
-  },
-  {
-    num: '04',
-    title: 'Color Grading & Sound Mixing',
-    desc: 'Photos undergo meticulous color correction; films are edited with customized music and audio mastering.',
-  },
-  {
-    num: '05',
-    title: 'Keepsake Delivery',
-    desc: 'Enjoy your cloud gallery, master high-res files, and luxury handcrafted photo books delivered to your door.',
-  },
+  { num: '01', title: 'Share your plans', desc: 'Tell us your dates, venue, events and preferred services.' },
+  { num: '02', title: 'Choose a package', desc: 'Review coverage and inclusions, or request a custom package.' },
+  { num: '03', title: 'Confirm your booking', desc: 'Confirm availability, payment terms and deliverables with the team.' },
+  { num: '04', title: 'Your shoot', desc: 'Our team covers the services agreed for your celebration.' },
+  { num: '05', title: 'Delivery', desc: 'Delivery timing and format are confirmed for your booking.' },
 ];
 
 const ServicesContent = () => {
@@ -132,24 +34,17 @@ const ServicesContent = () => {
     '@context': 'https://schema.org',
     '@type': 'ProfessionalService',
     name: 'Dynamic Photography Services',
-    description: 'Comprehensive wedding photography, cinematic films, pre-wedding shoots, and luxury photo books.',
+    description: 'Wedding photography, pre-wedding photography, candid shoots and cinematography.',
     url: 'https://dynamic.photography/services',
-    serviceType: [
-      'Wedding Photography',
-      'Cinematic Wedding Films',
-      'Pre-Wedding Photography',
-      'Drone Aerial Cinematography',
-      'Traditional Photography & Videography',
-      'Handcrafted Wedding Albums',
-    ],
-    areaServed: 'India',
+    serviceType: business.services,
+    areaServed: business.areas,
   }), []);
 
   return (
     <>
       <PageSEO
         title="Wedding Photography & Cinematography Services | Dynamic Photography"
-        description="Comprehensive wedding visual services: Candid Photography, 4K Cinematic Films, Pre-Wedding Shoots, Drone Aerial Coverage, Traditional Video, and Luxury Wedding Albums."
+        description="Wedding photography, pre-wedding photography, candid shoots and cinematography in Indore, Bhopal, Madhya Pradesh, Rajasthan and across India."
         path="/services"
         schema={schema}
       />
@@ -164,8 +59,7 @@ const ServicesContent = () => {
             Complete Wedding Visual Services
           </Reveal>
           <Reveal as="p" delay={160} className="mx-auto mt-5 max-w-2xl text-site-body text-site-ink/75">
-            Every celebration deserves timeless preservation.
-            We blend technical camera precision with deep storytelling to give your memories the majesty they deserve.
+            We offer wedding photography, pre-wedding photography, candid shoots and cinematography in Indore, Bhopal, Madhya Pradesh, Rajasthan and across India.
           </Reveal>
         </div>
       </section>
@@ -239,7 +133,7 @@ const ServicesContent = () => {
               Our 5-Step Creative Workflow
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-site-muted">
-              From our first conversation to delivering your final handcrafted heirloom album.
+              From your first enquiry to delivery of the services agreed in your package.
             </p>
           </div>
 
@@ -268,7 +162,7 @@ const ServicesContent = () => {
             Mix & Match Services With Our Package Customizer
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-site-body text-site-ink/70">
-            Combine candid photography, cinematic films, drone footage, and luxury albums tailored to your exact dates.
+            Choose wedding photography, candid shoots and cinematography for your dates. Check your selected package for inclusions.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
             <Link

@@ -1,3 +1,4 @@
+import { dynamicPhotography as business } from '../../../../shared/dynamicPhotography';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronUp, Clock, HelpCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,15 +13,15 @@ import { SITE_ICONS } from '../sections/Stats';
 const FAQS = [
   {
     q: 'How far in advance should we book our wedding dates?',
-    a: 'We recommend booking 3 to 6 months in advance, especially during prime winter and auspicious wedding muhurat dates, as our dates fill up rapidly.',
+    a: 'Share your event dates and venue with our team to check availability and confirm booking terms.',
   },
   {
     q: 'Do you travel across India for destination weddings?',
-    a: 'Yes, absolutely! We frequently travel across Udaipur, Jaipur, Goa, Indore, Bhopal, Mumbai, and all across India. Travel and accommodation can be arranged directly by you or billed at actuals.',
+    a: 'We serve Indore, Bhopal, Madhya Pradesh, Rajasthan and across India. Confirm any travel and accommodation charges in your quote.',
   },
   {
     q: 'What is the delivery timeline for our wedding photos and films?',
-    a: 'You will receive a curated sneak peek (40-60 edited photos) within 48 to 72 hours. Full wedding photo galleries are delivered within 3-4 weeks, and cinematic wedding films with albums within 5-7 weeks.',
+    a: 'Please confirm the delivery timeline for photos and films with our team before booking. It is agreed for your selected package.',
   },
   {
     q: 'Can we build a custom package tailored to our exact events and timings?',
@@ -28,7 +29,7 @@ const FAQS = [
   },
   {
     q: 'Do we get raw unedited photos and video footage?',
-    a: 'Yes, we provide the complete high-resolution RAW photo captures and footage in a dedicated hard drive upon request, along with your beautifully edited master deliverables.',
+    a: 'Our featured pre-wedding offer includes unlimited raw photos. Raw video footage and file formats are not specified in that offer; please confirm these with the team for your package.',
   },
 ];
 
@@ -72,6 +73,16 @@ const PackagesContent = () => {
         path="/packages"
         schema={schema}
       />
+
+      <section aria-label="Featured pre-wedding offer" className="bg-site-sand px-5 py-10 text-center">
+        <h2 className="font-serif text-3xl text-site-ink">Pre-wedding photography & cinematic video</h2>
+        <p className="mt-3 text-lg text-site-ink">Special offer: ₹{business.preWeddingOffer.price.toLocaleString('en-IN')} <span className="ml-2 text-sm">Regular price: <s>₹{business.preWeddingOffer.regularPrice.toLocaleString('en-IN')}</s></span></p>
+        <ul className="mx-auto mt-5 max-w-lg space-y-2 text-site-body">
+          {business.preWeddingOffer.includes.map(inclusion => <li key={inclusion}>{inclusion}</li>)}
+        </ul>
+        <p className="mx-auto mt-5 max-w-xl text-sm text-site-muted">Contact the team to confirm availability, location charges, booking terms and delivery timing.</p>
+        <Link to="/contact" className="mt-5 inline-block underline text-site-accent">Enquire about this pre-wedding offer</Link>
+      </section>
 
       {/* Page Header */}
       <section className="bg-site-paper-alt border-b border-site-line/60 py-16 sm:py-24">

@@ -40,63 +40,43 @@
 
     <!-- Structured Data (JSON-LD) for Local Photography Business & WebSite -->
     <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
     {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          "@id": "https://dynamic.photography/#website",
-          "url": "https://dynamic.photography/",
-          "name": "Dynamic Photography",
-          "description": "Professional wedding and pre-wedding photography in Indore, candid photography and cinematic films.",
-          "inLanguage": "en-IN"
-        },
-        {
-          "@type": ["ProfessionalService", "LocalBusiness"],
-          "@id": "https://dynamic.photography/#business",
-          "name": "Dynamic Photography",
-          "url": "https://dynamic.photography/",
-          "logo": "https://dynamic.photography/og-image.jpg",
-          "image": "https://dynamic.photography/og-image.jpg",
-          "description": "Dynamic Photography offers professional wedding and pre-wedding photography in Indore, including candid photography, cinematic wedding films and couple portraits.",
-          "telephone": "+91 99939 99939",
-          "email": "contact@dynamic.photography",
-          "priceRange": "₹₹ - ₹₹₹",
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "Indore",
-            "addressLocality": "Indore",
-            "addressRegion": "Madhya Pradesh",
-            "postalCode": "452001",
-            "addressCountry": "IN"
-          },
-          "geo": {
-            "@type": "GeoCoordinates",
-            "latitude": 22.7196,
-            "longitude": 75.8577
-          },
-          "openingHoursSpecification": {
-            "@type": "OpeningHoursSpecification",
-            "dayOfWeek": [
-              "Monday",
-              "Tuesday",
-              "Wednesday",
-              "Thursday",
-              "Friday",
-              "Saturday",
-              "Sunday"
-            ],
-            "opens": "10:00",
-            "closes": "20:00"
-          },
-          "sameAs": [
-            "https://www.instagram.com/dynamic_production_indore",
-            "https://www.facebook.com",
-            "https://www.youtube.com"
-          ]
-        }
+      "@type": "WebSite",
+      "@id": "https://dynamic.photography/#website",
+      "url": "https://dynamic.photography/",
+      "name": "Dynamic Photography",
+      "description": "Professional wedding and pre-wedding photography in Indore, candid photography and cinematic films.",
+      "inLanguage": "en-IN"
+    },
+    {
+      "@type": [
+        "ProfessionalService",
+        "LocalBusiness"
+      ],
+      "@id": "https://dynamic.photography/#business",
+      "name": "Dynamic Photography",
+      "url": "https://dynamic.photography/",
+      "description": "Dynamic Photography offers professional wedding and pre-wedding photography in Indore, including candid photography, cinematic wedding films and couple portraits.",
+      "sameAs": [
+        "https://www.instagram.com/wedding_yatra_studio/"
+      ],
+      "founder": {
+        "@type": "Person",
+        "name": "Anand Patwa"
+      },
+      "areaServed": [
+        "Indore",
+        "Bhopal",
+        "Madhya Pradesh",
+        "Rajasthan",
+        "India"
       ]
     }
+  ]
+}
     </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -110,7 +90,7 @@
   <body>
     <div id="root">
       <!-- Semantic initial content for crawlers before client hydration -->
-      <header style="display:none;" aria-hidden="true">
+      <header>
         <nav aria-label="Quick Links">
           <a href="/">Home</a>
           <a href="/portfolio">Portfolio</a>
@@ -121,9 +101,11 @@
           <a href="/customize">Customize Package</a>
         </nav>
       </header>
-      <main style="display:none;" aria-hidden="true">
+      <main>
         <h1>Wedding Photographer in Indore – Dynamic Photography</h1>
-        <p>Dynamic Photography offers professional wedding and pre-wedding photography in Indore, including candid photography, cinematic wedding films and couple portraits across Madhya Pradesh.</p>
+        <p>Dynamic Photography was founded by Anand Patwa. Our team of 10+ offers wedding photography, pre-wedding photography, candid shoots and cinematography in Indore, Bhopal, Madhya Pradesh, Rajasthan and across India.</p>
+        <p>Our team includes cinematographer Kapil Rathod, candid photographer Arpit and drone operator Sumit.</p>
+        <p><a href="https://www.instagram.com/wedding_yatra_studio/">Official Instagram: @wedding_yatra_studio</a></p>
       </main>
     </div>
     <script type="module" src="/src/main.jsx"></script>

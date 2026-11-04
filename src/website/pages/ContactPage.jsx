@@ -236,7 +236,7 @@ const ContactContent = () => {
                   <div>
                     <p className="text-xs uppercase tracking-wider text-site-muted font-medium">Studio Hours</p>
                     <p className="mt-1 text-sm text-site-body">
-                      Monday to Sunday: 10:00 AM – 8:00 PM (IST)
+                      Contact the team to arrange a suitable time.
                     </p>
                   </div>
                 </div>

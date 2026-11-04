@@ -1,3 +1,4 @@
+import { dynamicPhotography as business } from '../../../../shared/dynamicPhotography';
 import { useMemo } from 'react';
 import { Award, Camera, Heart, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -23,7 +24,11 @@ const AboutContent = () => {
     mainEntity: {
       '@type': 'LocalBusiness',
       name: content?.brand?.name || 'Dynamic Photography',
-      description: about?.body || 'Cinematic wedding and pre-wedding photography studio based in Indore.',
+      description: business.introduction,
+      '@id': 'https://dynamic.photography/#business',
+      founder: { '@type': 'Person', name: business.founder },
+      sameAs: [business.instagram],
+      areaServed: business.areas,
       telephone: content?.contact?.phone,
       email: content?.contact?.email,
       address: {
@@ -72,21 +77,20 @@ const AboutContent = () => {
               </h2>
               <div className="mt-6 space-y-4 text-site-body leading-relaxed text-site-ink/80">
                 <p>
-                  {about?.body ||
-                    'Founded with a profound passion for visual storytelling, Dynamic Photography has documented hundreds of unique love stories across India. Our aesthetic focuses on unposed candids, natural light, rich cinematic color tones, and genuine human connections.'}
+                  {business.introduction}
                 </p>
                 <p>
                   On your wedding day, you shouldn't feel like you are on a movie set with directors shouting instructions. Our photographers integrate seamlessly into the celebration, capturing glances, shared laughter, and Vedic rituals with reverence and artistry.
                 </p>
               </div>
 
-              {about?.signature && (
+              {business.founder && (
                 <div className="mt-8 border-t border-site-line/60 pt-6">
                   <p className="font-script text-3xl text-site-accent">
-                    {about.signature}
+                    {business.founder}
                   </p>
                   <p className="mt-1 text-xs uppercase tracking-wider text-site-muted">
-                    Founder & Creative Director
+                    Founder
                   </p>
                 </div>
               )}
@@ -124,6 +128,21 @@ const AboutContent = () => {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="bg-site-paper-alt py-16">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <h2 className="font-serif text-3xl text-site-ink">Meet the team</h2>
+          <p className="mt-3 text-site-body">Our team includes 10+ members, with photography, film and drone roles.</p>
+          <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {business.team.map(member => <li key={member.name} className="border border-site-line p-6">
+              <h3 className="font-serif text-xl text-site-ink">{member.name}</h3>
+              <p className="mt-2 text-site-muted">{member.role}</p>
+            </li>)}
+          </ul>
+          <p className="mt-8 text-site-body">Service areas: {business.areas.join(', ')}.</p>
+          <a href={business.instagram} target="_blank" rel="noreferrer" className="mt-4 inline-block text-site-accent underline">Dynamic Photography on Instagram — @wedding_yatra_studio</a>
         </div>
       </section>
 
