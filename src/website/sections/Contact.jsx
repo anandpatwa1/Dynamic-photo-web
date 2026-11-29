@@ -125,6 +125,8 @@ export const Contact = () => {
               {contact.title}
             </Reveal>
 
+
+
             <Reveal as="ul" delay={160} className="mt-10 space-y-5">
               {contact.phone && (
                 <li className="flex items-center gap-4">

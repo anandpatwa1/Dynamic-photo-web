@@ -20,6 +20,9 @@ import {
   FolderCheck,
   AlertCircle,
   Copy,
+  Plus,
+  Trash2,
+  FolderPlus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -127,6 +130,7 @@ export const DriveGalleryForm = () => {
     eventDate: '',
     photographerName: 'Dynamic Photography',
     driveFolderUrl: '',
+    driveFolders: [{ folderUrl: '', name: '', photoCount: 0 }],
     publicationStatus: 'draft',
     coverImage: { fileId: '', thumbnailUrl: '', viewUrl: '' },
     branding: {
@@ -216,6 +220,15 @@ export const DriveGalleryForm = () => {
       try {
         setLoading(true);
         const data = await driveGalleryApi.getGallery(id);
+        const loadedFolders =
+          data.driveFolders && data.driveFolders.length > 0
+            ? data.driveFolders.map((f) => ({
+                folderUrl: f.folderUrl || '',
+                name: f.name || '',
+                photoCount: f.photoCount || 0,
+              }))
+            : [{ folderUrl: data.driveFolderUrl || '', name: '', photoCount: data.totalPhotos || 0 }];
+
         setFormData({
           title: data.title || '',
           slug: data.slug || '',
@@ -223,7 +236,8 @@ export const DriveGalleryForm = () => {
           clientNames: data.clientNames || '',
           eventDate: data.eventDate ? data.eventDate.slice(0, 10) : '',
           photographerName: data.photographerName || 'Dynamic Photography',
-          driveFolderUrl: data.driveFolderUrl || '',
+          driveFolderUrl: data.driveFolderUrl || (loadedFolders[0]?.folderUrl || ''),
+          driveFolders: loadedFolders,
           publicationStatus: data.publicationStatus || 'draft',
           coverImage: data.coverImage || {},
           branding: { ...formData.branding, ...(data.branding || {}) },
@@ -237,7 +251,7 @@ export const DriveGalleryForm = () => {
           valid: true,
           photoCount: data.totalPhotos || loadedPhotos.length || 0,
           samplePhotos: loadedPhotos,
-          message: `Connected: ${data.totalPhotos || loadedPhotos.length} photos in gallery cache.`,
+          message: `Connected: ${data.totalPhotos || loadedPhotos.length} photos in gallery cache across ${loadedFolders.length} folder(s).`,
         });
       } catch (err) {
         toast.error('Failed to load gallery data');
@@ -249,17 +263,68 @@ export const DriveGalleryForm = () => {
     fetchGallery();
   }, [id, isEditing, navigate]);
 
-  // Validate Google Drive folder
+  // Multi-folder management handlers
+  const handleAddFolder = () => {
+    setFormData((prev) => ({
+      ...prev,
+      driveFolders: [...(prev.driveFolders || []), { folderUrl: '', name: '', photoCount: 0 }],
+    }));
+  };
+
+  const handleRemoveFolder = (idx) => {
+    setFormData((prev) => {
+      const updated = (prev.driveFolders || []).filter((_, i) => i !== idx);
+      const safeUpdated = updated.length > 0 ? updated : [{ folderUrl: '', name: '', photoCount: 0 }];
+      return {
+        ...prev,
+        driveFolders: safeUpdated,
+        driveFolderUrl: safeUpdated[0]?.folderUrl || '',
+      };
+    });
+  };
+
+  const handleFolderChange = (idx, field, value) => {
+    setFormData((prev) => {
+      const updated = [...(prev.driveFolders || [])];
+      if (!updated[idx]) updated[idx] = { folderUrl: '', name: '', photoCount: 0 };
+      updated[idx] = { ...updated[idx], [field]: value };
+      return {
+        ...prev,
+        driveFolders: updated,
+        driveFolderUrl: updated[0]?.folderUrl || '',
+      };
+    });
+  };
+
+  // Validate Google Drive folder(s)
   const handleValidateFolder = async () => {
-    if (!formData.driveFolderUrl) {
-      toast.error('Please enter a Google Drive folder URL');
+    const validFolders = (formData.driveFolders || []).filter((f) => f.folderUrl && f.folderUrl.trim());
+    if (validFolders.length === 0 && !formData.driveFolderUrl?.trim()) {
+      toast.error('Please enter at least one Google Drive folder URL');
       return;
     }
+
     try {
       setValidatingFolder(true);
-      const res = await driveGalleryApi.validateFolder(formData.driveFolderUrl);
+      const toValidate =
+        validFolders.length > 0
+          ? validFolders
+          : [{ folderUrl: formData.driveFolderUrl.trim(), name: '' }];
+      const res = await driveGalleryApi.validateFolder(toValidate);
       const valData = res?.data || res || {};
       setFolderValidation(valData);
+
+      // Update photo counts for individual folders if returned
+      if (valData?.folders && Array.isArray(valData.folders)) {
+        setFormData((prev) => ({
+          ...prev,
+          driveFolders: (prev.driveFolders || []).map((f) => {
+            const match = valData.folders.find((vf) => vf.folderUrl === f.folderUrl);
+            return match ? { ...f, photoCount: match.photoCount || 0 } : f;
+          }),
+        }));
+      }
+
       if (valData?.samplePhotos?.length > 0) {
         setPreviewPhotos(valData.samplePhotos);
         setTotalPhotosCount(valData.photoCount || valData.samplePhotos.length);
@@ -278,19 +343,19 @@ export const DriveGalleryForm = () => {
           }));
         }
       }
-      toast.success(res?.message || valData?.message || 'Google Drive folder connected!');
+      toast.success(res?.message || valData?.message || 'Google Drive folders connected!');
     } catch (err) {
       setFolderValidation({
         valid: false,
-        error: err?.response?.data?.message || 'Could not connect to Google Drive folder',
+        error: err?.response?.data?.message || 'Could not connect to Google Drive folders',
       });
-      toast.error(err?.response?.data?.message || 'Failed to validate folder');
+      toast.error(err?.response?.data?.message || 'Failed to validate folders');
     } finally {
       setValidatingFolder(false);
     }
   };
 
-  // Sync latest photos directly from Google Drive
+  // Sync latest photos directly across ALL connected Google Drive folders
   const handleSyncFromDrive = async () => {
     if (!id) {
       return handleValidateFolder();
@@ -302,15 +367,23 @@ export const DriveGalleryForm = () => {
       const loaded = full.cachedPhotos || [];
       setPreviewPhotos(loaded);
       setTotalPhotosCount(loaded.length);
+
+      if (full.driveFolders && full.driveFolders.length > 0) {
+        setFormData((prev) => ({
+          ...prev,
+          driveFolders: full.driveFolders,
+        }));
+      }
+
       setFolderValidation({
         valid: true,
         photoCount: loaded.length,
         samplePhotos: loaded,
-        message: `Synced successfully! Found ${loaded.length} photos.`,
+        message: `Synced successfully! Found ${loaded.length} photos across all connected folders.`,
       });
       toast.success(res.message || `Successfully synced ${loaded.length} photos from Google Drive!`);
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to sync folder from Google Drive');
+      toast.error(err?.response?.data?.message || 'Failed to sync folders from Google Drive');
     } finally {
       setValidatingFolder(false);
     }
@@ -336,8 +409,10 @@ export const DriveGalleryForm = () => {
       setActiveTab('basic');
       return;
     }
-    if (!formData.driveFolderUrl.trim()) {
-      toast.error('Google Drive folder URL is required');
+
+    const activeFolders = (formData.driveFolders || []).filter((f) => f.folderUrl && f.folderUrl.trim());
+    if (activeFolders.length === 0 && !formData.driveFolderUrl?.trim()) {
+      toast.error('At least one Google Drive folder URL is required');
       setActiveTab('drive');
       return;
     }
@@ -346,6 +421,8 @@ export const DriveGalleryForm = () => {
       setSaving(true);
       const payload = {
         ...formData,
+        driveFolders: activeFolders.length > 0 ? activeFolders : [{ folderUrl: formData.driveFolderUrl.trim(), name: '' }],
+        driveFolderUrl: activeFolders[0]?.folderUrl || formData.driveFolderUrl.trim(),
         slug: slugify(formData.slug || formData.title),
         publicationStatus: targetStatus || formData.publicationStatus,
       };
@@ -585,28 +662,101 @@ export const DriveGalleryForm = () => {
       {activeTab === 'drive' && (
         <Card className="p-6 border border-ink-100 shadow-sm space-y-5">
           <div className="border-b border-ink-100 pb-3">
-            <h3 className="text-sm font-bold text-ink-900 flex items-center gap-2">
-              <HardDrive className="w-4 h-4 text-brand-600" />
-              <span>Google Drive Folder Connection</span>
-            </h3>
-            <p className="text-2xs text-ink-500">
-              Paste the shared Google Drive folder link containing the high-res wedding photos.
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="text-sm font-bold text-ink-900 flex items-center gap-2">
+                <HardDrive className="w-4 h-4 text-brand-600" />
+                <span>Google Drive Folder Connections</span>
+                <Badge variant="subtle" size="xs">
+                  {(formData.driveFolders || []).length} {(formData.driveFolders || []).length === 1 ? 'Folder' : 'Folders'}
+                </Badge>
+              </h3>
+              {totalPhotosCount > 0 && (
+                <Badge variant="emerald" size="xs">
+                  {totalPhotosCount} Total Photos
+                </Badge>
+              )}
+            </div>
+            <p className="text-2xs text-ink-500 mt-0.5">
+              Add 1 or more Google Drive folder links (e.g. 3–4 folders for Haldi, Sangeet, Wedding). All photos will be combined seamlessly into this single gallery.
             </p>
           </div>
 
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-ink-800">
-                Google Drive Folder URL <span className="text-rose-500">*</span>
-              </label>
-              <div className="flex gap-2">
-                <Input
-                  type="url"
-                  placeholder="https://drive.google.com/drive/folders/1ABC_xyz..."
-                  value={formData.driveFolderUrl}
-                  onChange={(e) => setFormData({ ...formData, driveFolderUrl: e.target.value })}
-                  className="text-xs font-mono flex-1"
-                />
+          <div className="space-y-4">
+            {/* List of Folder Links */}
+            <div className="space-y-3">
+              {(formData.driveFolders || [{ folderUrl: '', name: '', photoCount: 0 }]).map((folder, idx) => (
+                <div
+                  key={idx}
+                  className="p-3.5 rounded-xl border border-ink-200 bg-white shadow-2xs space-y-2.5 hover:border-brand-300 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="w-5 h-5 rounded-full bg-brand-100 text-brand-700 text-3xs font-bold flex items-center justify-center">
+                        {idx + 1}
+                      </span>
+                      <span className="text-2xs font-semibold text-ink-800">
+                        {idx === 0 ? 'Primary Folder' : `Folder Link ${idx + 1}`}
+                      </span>
+                      {folder.name && (
+                        <span className="text-3xs text-ink-500 font-medium">({folder.name})</span>
+                      )}
+                      {typeof folder.photoCount === 'number' && folder.photoCount > 0 && (
+                        <Badge variant="emerald" size="xs">
+                          {folder.photoCount} photos
+                        </Badge>
+                      )}
+                    </div>
+
+                    {(formData.driveFolders || []).length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFolder(idx)}
+                        className="text-ink-400 hover:text-rose-600 p-1 rounded transition-colors inline-flex items-center gap-1 text-3xs"
+                        title="Remove this folder link"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Remove</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div className="sm:col-span-8">
+                      <Input
+                        type="url"
+                        placeholder="https://drive.google.com/drive/folders/1ABC_xyz..."
+                        value={folder.folderUrl || ''}
+                        onChange={(e) => handleFolderChange(idx, 'folderUrl', e.target.value)}
+                        className="text-xs font-mono w-full"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <Input
+                        type="text"
+                        placeholder="Label (e.g. Haldi / Portraits)"
+                        value={folder.name || ''}
+                        onChange={(e) => handleFolderChange(idx, 'name', e.target.value)}
+                        className="text-xs w-full"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Folder Actions Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon={Plus}
+                onClick={handleAddFolder}
+              >
+                Add Another Folder Link
+              </Button>
+
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="primary"
@@ -615,7 +765,7 @@ export const DriveGalleryForm = () => {
                   onClick={handleValidateFolder}
                   disabled={validatingFolder}
                 >
-                  {validatingFolder ? 'Connecting...' : 'Validate Folder'}
+                  {validatingFolder ? 'Validating Folders...' : 'Validate & Preview Folders'}
                 </Button>
                 {isEditing && (
                   <Button
@@ -625,9 +775,9 @@ export const DriveGalleryForm = () => {
                     icon={RefreshCw}
                     onClick={handleSyncFromDrive}
                     disabled={validatingFolder}
-                    title="Fetch and sync all photos directly from Google Drive"
+                    title="Fetch and sync all photos directly across all connected Google Drive folders"
                   >
-                    {validatingFolder ? 'Syncing...' : 'Sync Latest Photos'}
+                    {validatingFolder ? 'Syncing...' : 'Sync All Folders Now'}
                   </Button>
                 )}
               </div>
@@ -637,17 +787,17 @@ export const DriveGalleryForm = () => {
             <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 space-y-1">
               <div className="flex items-center gap-1.5 font-bold text-amber-950">
                 <ShieldAlert className="w-4 h-4 text-amber-700" />
-                <span>Crucial Google Drive Sharing Requirement:</span>
+                <span>Crucial Google Drive Sharing Requirement for all folders:</span>
               </div>
               <p className="text-2xs text-amber-800 leading-relaxed">
-                In Google Drive, right-click your photo folder, click <strong>Share</strong>, and set General Access to <strong>"Anyone with the link can view"</strong>. Guests will NOT need to sign into Google to view the gallery.
+                In Google Drive, ensure each photo folder is set to <strong>"Anyone with the link can view"</strong> (General Access: Anyone with the link &rarr; Viewer). Guests will NOT need to sign into Google to view the gallery.
               </p>
             </div>
 
             {/* Folder Validation Feedback Banner */}
             {folderValidation && (
               <div
-                className={`p-4 rounded-xl border space-y-2 ${
+                className={`p-4 rounded-xl border space-y-2.5 ${
                   folderValidation.valid
                     ? 'bg-emerald-50/40 border-emerald-200 text-emerald-900'
                     : 'bg-rose-50/40 border-rose-200 text-rose-900'
@@ -655,15 +805,41 @@ export const DriveGalleryForm = () => {
               >
                 <div className="flex items-center gap-2 font-bold text-xs">
                   {folderValidation.valid ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                   )}
                   <span>{folderValidation.message || folderValidation.error}</span>
                 </div>
+
+                {folderValidation.folders && folderValidation.folders.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1 border-t border-emerald-200/60">
+                    {folderValidation.folders.map((f, i) => (
+                      <div
+                        key={i}
+                        className={`p-2 rounded-lg text-2xs border ${
+                          f.valid
+                            ? 'bg-white border-emerald-200 text-emerald-900'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                        }`}
+                      >
+                        <div className="font-semibold truncate">
+                          {f.name ? f.name : `Folder ${i + 1}`}
+                        </div>
+                        <div className="text-3xs text-ink-500 font-mono truncate">
+                          {f.folderId || f.folderUrl}
+                        </div>
+                        <div className="mt-1 font-bold">
+                          {f.valid ? `✓ ${f.photoCount} photos` : `✗ ${f.error || 'Failed'}`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {folderValidation.photoCount !== undefined && (
-                  <p className="text-2xs text-emerald-800">
-                    Detected {folderValidation.photoCount} supported image file(s) in this folder.
+                  <p className="text-2xs text-emerald-800 font-medium">
+                    Total: {folderValidation.photoCount} unique photo(s) combined across all folders for this single gallery.
                   </p>
                 )}
               </div>

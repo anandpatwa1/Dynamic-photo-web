@@ -58,6 +58,7 @@ export const WeddingQrProjectForm = () => {
   const [followButtonText, setFollowButtonText] = useState('Follow on Instagram');
 
   const [guideVideoUrl, setGuideVideoUrl] = useState('');
+  const [coverImageUrl, setCoverImageUrl] = useState('');
 
   const [galleries, setGalleries] = useState([
     { title: 'Wedding Photos', externalUrl: '', description: '', sortOrder: 0 },
@@ -82,6 +83,7 @@ export const WeddingQrProjectForm = () => {
           setInstagramProfileUrl(p.instagramProfileUrl || '');
           setFollowButtonText(p.followButtonText || 'Follow on Instagram');
           setGuideVideoUrl(p.guideVideoUrl || '');
+          setCoverImageUrl(p.coverImageUrl || '');
           setGalleries(
             Array.isArray(p.galleries) && p.galleries.length > 0
               ? p.galleries.map((g, idx) => ({
@@ -223,6 +225,7 @@ export const WeddingQrProjectForm = () => {
       instagramProfileUrl: instagramProfileUrl.trim(),
       followButtonText: followButtonText.trim() || 'Follow on Instagram',
       guideVideoUrl: guideVideoUrl.trim(),
+      coverImageUrl: coverImageUrl.trim(),
       galleries: galleries.map((g, idx) => ({
         _id: g._id,
         title: g.title.trim(),
@@ -334,6 +337,47 @@ export const WeddingQrProjectForm = () => {
           rows={2}
           placeholder="e.g. Congratulations to the couple! Follow us to view memories from the ceremony."
         />
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-ink-800">
+            Couple Cover Photo URL (Optional)
+          </label>
+          <Input
+            value={coverImageUrl}
+            onChange={(e) => setCoverImageUrl(e.target.value)}
+            placeholder="https://... image URL (e.g. Google Drive thumbnail, CDN or direct image URL)"
+            className="text-xs"
+          />
+          <p className="text-2xs text-ink-400">
+            Displays an optional couple cover photo on the public access page above or behind the couple names.
+          </p>
+
+          {coverImageUrl && (
+            <div className="mt-2 p-2 rounded-xl bg-ink-50 border border-ink-200 flex items-center gap-3">
+              <div className="w-16 h-12 rounded-lg overflow-hidden bg-black/10 shrink-0 border border-ink-200">
+                <img
+                  src={coverImageUrl}
+                  alt="Couple Cover Preview"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-2xs font-semibold text-ink-700">Cover Photo Preview</p>
+                <p className="text-3xs text-ink-400 truncate">{coverImageUrl}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCoverImageUrl('')}
+                className="text-3xs text-rose-600 hover:underline px-2 py-1 font-medium"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-ink-100">
           <div>

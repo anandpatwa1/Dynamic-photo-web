@@ -28,7 +28,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { driveGalleryApi, PUBLIC_API_BASE } from '@/api/driveGalleryApi';
+import { driveGalleryApi, PUBLIC_API_BASE, getViewerAnalyticsHeaders, getOrCreateViewerId } from '@/api/driveGalleryApi';
 
 // Safe chunk size for progressive auto-loading (24 photos per batch)
 const CHUNK_SIZE = 36;
@@ -62,13 +62,57 @@ export const DriveGalleryView = () => {
   const touchStartX = useRef(null);
   const touchEndX = useRef(null);
 
+  // Engagement analytics tracking
+  const lastPingTime = useRef(Date.now());
+  const pendingLightboxOpens = useRef(0);
+
+  const sendPing = useCallback(() => {
+    if (!slug) return;
+    const now = Date.now();
+    const durationSeconds = Math.round((now - lastPingTime.current) / 1000);
+    const lightboxOpens = pendingLightboxOpens.current;
+
+    if (durationSeconds < 5 && lightboxOpens === 0) return;
+
+    lastPingTime.current = now;
+    pendingLightboxOpens.current = 0;
+
+    driveGalleryApi.pingEngagement(slug, {
+      viewerId: getOrCreateViewerId(),
+      durationSeconds: Math.min(300, durationSeconds),
+      lightboxOpens,
+    });
+  }, [slug]);
+
+  useEffect(() => {
+    if (!slug) return;
+    const interval = setInterval(sendPing, 30000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        sendPing();
+      }
+    };
+
+    window.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('beforeunload', sendPing);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', sendPing);
+      sendPing();
+    };
+  }, [slug, sendPing]);
+
   // Load public gallery
   useEffect(() => {
     const fetchGallery = async () => {
       try {
         setLoading(true);
         setError(null);
-        const data = await driveGalleryApi.getPublicGallery(slug);
+        const headers = getViewerAnalyticsHeaders();
+        const data = await driveGalleryApi.getPublicGallery(slug, headers);
         setGallery(data);
         if (data?.gallerySettings?.sortOrder) {
           setSortOrder(data.gallerySettings.sortOrder);
@@ -185,6 +229,7 @@ export const DriveGalleryView = () => {
 
   const handleOpenLightbox = (index) => {
     if (gallery?.gallerySettings?.enableLightbox === false) return;
+    pendingLightboxOpens.current += 1;
     setLightboxIndex(index);
   };
 
@@ -264,7 +309,11 @@ export const DriveGalleryView = () => {
   // Download photo handler
   const handleDownload = (photo) => {
     if (!photo) return;
-    driveGalleryApi.trackDownload(slug);
+    driveGalleryApi.trackDownload(slug, {
+      viewerId: getOrCreateViewerId(),
+      fileId: photo.fileId,
+      fileName: photo.name,
+    });
     const downloadUrl = photo.downloadUrl || `https://drive.google.com/uc?export=download&id=${photo.fileId}`;
     const a = document.createElement('a');
     a.href = downloadUrl;

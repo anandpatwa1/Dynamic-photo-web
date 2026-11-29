@@ -73,9 +73,23 @@ export const WeddingQrLanding = () => {
   const [currentView, setCurrentView] = useState('gate');
 
   // Guest interaction states
-  const [hasOpenedInstagram, setHasOpenedInstagram] = useState(() => {
+  const [hasClickedInstagram, setHasClickedInstagram] = useState(() => {
     try {
-      return sessionStorage.getItem(`wq_ig_opened_${slug}`) === 'true';
+      return (
+        sessionStorage.getItem(`wq_ig_clicked_${slug}`) === 'true' ||
+        sessionStorage.getItem(`wq_ig_opened_${slug}`) === 'true'
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  const [hasReturned, setHasReturned] = useState(() => {
+    try {
+      return (
+        sessionStorage.getItem(`wq_ig_returned_${slug}`) === 'true' ||
+        sessionStorage.getItem(`wq_ig_opened_${slug}`) === 'true'
+      );
     } catch {
       return false;
     }
@@ -92,14 +106,54 @@ export const WeddingQrLanding = () => {
   const [registrationMessage, setRegistrationMessage] = useState('');
   const [registrationError, setRegistrationError] = useState('');
 
-  // Keep Instagram opened state in sync if slug changes
+  // Keep interaction state in sync if slug changes
   useEffect(() => {
     try {
-      setHasOpenedInstagram(sessionStorage.getItem(`wq_ig_opened_${slug}`) === 'true');
+      const opened = sessionStorage.getItem(`wq_ig_opened_${slug}`) === 'true';
+      const clicked = sessionStorage.getItem(`wq_ig_clicked_${slug}`) === 'true';
+      const returned = sessionStorage.getItem(`wq_ig_returned_${slug}`) === 'true';
+      setHasClickedInstagram(clicked || opened);
+      setHasReturned(returned || opened);
     } catch {
-      setHasOpenedInstagram(false);
+      setHasClickedInstagram(false);
+      setHasReturned(false);
     }
   }, [slug]);
+
+  // Page Visibility API & Window Focus for detecting guest return from Instagram
+  useEffect(() => {
+    const handleReturnCheck = () => {
+      let wasClicked = hasClickedInstagram;
+      try {
+        if (!wasClicked) {
+          wasClicked =
+            sessionStorage.getItem(`wq_ig_clicked_${slug}`) === 'true' ||
+            sessionStorage.getItem(`wq_ig_opened_${slug}`) === 'true';
+        }
+      } catch {}
+
+      if (wasClicked) {
+        setHasReturned(true);
+        try {
+          sessionStorage.setItem(`wq_ig_returned_${slug}`, 'true');
+        } catch {}
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        handleReturnCheck();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', handleReturnCheck);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', handleReturnCheck);
+    };
+  }, [slug, hasClickedInstagram]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,10 +172,12 @@ export const WeddingQrLanding = () => {
           // Track landing page visit with anonymous session ID
           if (slug && !data.isInactive) {
             const sid = getAnonymousSessionId(slug);
+            const screenRes = typeof window !== 'undefined' && window.screen ? `${window.screen.width}x${window.screen.height}` : null;
             publicApi
               .trackWeddingQrEvent(slug, 'landing_page_view', {
                 sessionId: sid,
                 referrer: document.referrer || null,
+                screenResolution: screenRes,
               })
               .catch(() => {});
           }
@@ -139,10 +195,11 @@ export const WeddingQrLanding = () => {
     return () => controller.abort();
   }, [slug]);
 
-  // Track Instagram click (opens external profile in new tab, enables Continue button)
+  // Track Instagram click (opens external profile in new tab, prepares return state)
   const handleInstagramClick = () => {
-    setHasOpenedInstagram(true);
+    setHasClickedInstagram(true);
     try {
+      sessionStorage.setItem(`wq_ig_clicked_${slug}`, 'true');
       sessionStorage.setItem(`wq_ig_opened_${slug}`, 'true');
     } catch {}
     if (slug) {
@@ -151,9 +208,18 @@ export const WeddingQrLanding = () => {
     }
   };
 
+  // Manual fallback unlock for mobile browsers where visibilitychange might fail
+  const handleManualUnlock = () => {
+    setHasReturned(true);
+    try {
+      sessionStorage.setItem(`wq_ig_returned_${slug}`, 'true');
+      sessionStorage.setItem(`wq_ig_opened_${slug}`, 'true');
+    } catch {}
+  };
+
   // Proceed to Next Page (or directly open photo gallery if only 1 gallery is configured)
   const handleProceedToPhotos = () => {
-    if (!hasOpenedInstagram) return;
+    if (!hasReturned) return;
     if (slug) {
       const sid = getAnonymousSessionId(slug);
       publicApi.trackWeddingQrEvent(slug, 'continue_click', { sessionId: sid }).catch(() => {});
@@ -299,107 +365,203 @@ export const WeddingQrLanding = () => {
           ───────────────────────────────────────────────────────────── */}
       {currentView === 'gate' && (
         <>
-          {/* Hero Header */}
-          <header className="relative pt-10 pb-8 px-4 sm:px-6 text-center border-b border-stone-900/80">
-            <div className="max-w-xl mx-auto space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone-900/90 border border-amber-500/20 text-amber-400 text-2xs tracking-widest uppercase font-semibold">
-                <Sparkles className="w-3 h-3 text-amber-400" />
-                <span>Event Photo Access</span>
-              </div>
+          {/* Hero Header with Optional Couple Cover Photo */}
+          <header className="relative pt-6 sm:pt-8 pb-6 px-4 sm:px-6 border-b border-stone-900/80">
+            <div className="max-w-xl mx-auto">
+              {project.coverImageUrl ? (
+                /* Cinematic Couple Cover Photo Presentation */
+                <div className="relative rounded-3xl overflow-hidden border border-stone-800/90 shadow-2xl bg-stone-950 aspect-[16/10] sm:aspect-[16/9] w-full flex flex-col justify-end p-5 sm:p-7 text-left group">
+                  <img
+                    src={project.coverImageUrl}
+                    alt={project.name}
+                    className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                    loading="eager"
+                  />
+                  {/* Subtle Multi-Stop Dark Gradient for Legibility */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/75 to-transparent" />
+                  <div className="absolute inset-0 bg-radial from-transparent via-transparent to-black/40" />
 
-              <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
-                {project.name}
-              </h1>
+                  {/* Overlaid Header Content */}
+                  <div className="relative z-10 space-y-2">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-amber-500/30 text-amber-400 text-2xs tracking-widest uppercase font-semibold shadow-xs">
+                      <Sparkles className="w-3 h-3 text-amber-400" />
+                      <span>Event Photo Access</span>
+                    </div>
 
-              <p className="text-sm text-stone-400 font-light max-w-md mx-auto">
-                {project.description ||
-                  'Your wedding memories await! Follow our Instagram page below to unlock your event photo access.'}
-              </p>
+                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight leading-tight drop-shadow-md">
+                      {project.name}
+                    </h1>
+
+                    {project.description && (
+                      <p className="text-xs sm:text-sm text-stone-300 font-light line-clamp-2 max-w-lg drop-shadow">
+                        {project.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                /* Existing Header Design when no cover photo is configured */
+                <div className="text-center space-y-3 py-2">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone-900/90 border border-amber-500/20 text-amber-400 text-2xs tracking-widest uppercase font-semibold">
+                    <Sparkles className="w-3 h-3 text-amber-400" />
+                    <span>Event Photo Access</span>
+                  </div>
+
+                  <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight leading-tight">
+                    {project.name}
+                  </h1>
+
+                  <p className="text-sm text-stone-400 font-light max-w-md mx-auto">
+                    {project.description ||
+                      'Your wedding memories await! Follow our Instagram page below to unlock your event photo access.'}
+                  </p>
+                </div>
+              )}
             </div>
           </header>
 
           <main className="max-w-xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-            {/* Step 1: Instagram Gate */}
-            <section className="bg-stone-900/60 border border-stone-800/80 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden">
-              <div className="flex items-center gap-3 mb-4">
-                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-rose-500 text-stone-950 font-bold text-xs">
-                  1
-                </span>
-                <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Follow Us on Instagram
-                </h2>
-              </div>
+            {/* Step 1: Instagram Follow Card */}
+            <section className="bg-stone-900/60 border border-stone-800/80 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden transition-all duration-300">
+              {hasReturned ? (
+                /* Return-Detected State */
+                <div className="space-y-4 animate-fadeIn">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-800/60 text-emerald-300 text-xs font-bold w-fit shadow-xs">
+                    <Check className="w-4 h-4 text-emerald-400" />
+                    <span>Step 1 Completed</span>
+                  </div>
 
-              <p className="text-xs text-stone-400 leading-relaxed mb-5">
-                Tap the button below to visit our Instagram profile. Follow our account to support the photographers and stay updated with wedding highlight reels!
-              </p>
+                  <h2 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight leading-snug">
+                    Welcome Back! You&apos;re just one step away from your wedding memories.
+                  </h2>
 
-              {/* Guide Video (If configured) */}
-              {embedVideo && (
-                <div className="mb-6 rounded-2xl overflow-hidden border border-stone-800 bg-black/60 shadow-inner">
-                  {embedVideo.type === 'iframe' && (
-                    <div className="relative aspect-video w-full">
-                      <iframe
-                        src={embedVideo.src}
-                        title="Follow Guide Video"
-                        className="absolute inset-0 w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </div>
-                  )}
-                  {embedVideo.type === 'video' && (
-                    <div className="relative aspect-video w-full bg-black">
-                      <video
-                        src={embedVideo.src}
-                        controls
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                  {embedVideo.type === 'fallback' && (
-                    <div className="p-4 text-center">
-                      <a
-                        href={embedVideo.src}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:underline"
-                      >
-                        <Play className="w-4 h-4" /> Watch follow instructions video
-                      </a>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Primary Instagram Action Button */}
-              <a
-                href={project.instagramProfileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleInstagramClick}
-                className="group relative flex items-center justify-center gap-3 w-full py-4 px-6 rounded-2xl text-white font-semibold text-sm shadow-xl transition-all duration-300 transform active:scale-[0.98] bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:from-purple-500 hover:via-pink-500 hover:to-amber-400 hover:shadow-pink-500/20"
-              >
-                <Instagram className="w-5 h-5 transition-transform group-hover:scale-110" />
-                <span>{project.followButtonText || 'Follow on Instagram'}</span>
-                <ExternalLink className="w-4 h-4 opacity-75" />
-              </a>
-
-              {hasOpenedInstagram && (
-                <div className="mt-3.5 p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-center animate-fadeIn">
-                  <p className="text-xs text-emerald-300 font-medium">
-                    Thanks! You can now continue to your event photos.
+                  <p className="text-[15px] sm:text-[16px] text-emerald-300/90 leading-relaxed font-medium">
+                    Thanks for supporting our photography!
                   </p>
+
+                  <div className="pt-2">
+                    <a
+                      href={project.instagramProfileUrl || 'https://www.instagram.com/wedding_yatra_studio'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleInstagramClick}
+                      className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl text-stone-300 hover:text-white bg-stone-800/70 hover:bg-stone-800 border border-stone-700/80 text-xs font-semibold tracking-wider uppercase transition active:scale-[0.99]"
+                    >
+                      <Instagram className="w-4 h-4 text-pink-400" />
+                      <span>Visit Instagram Profile Again</span>
+                      <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                /* Initial State Before Instagram */
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-rose-500 text-stone-950 font-bold text-xs shrink-0">
+                      1
+                    </span>
+                    <span className="text-2xs font-semibold uppercase tracking-widest text-amber-400/90">
+                      Step 1 of 2
+                    </span>
+                  </div>
+
+                  {/* Prominent Main Heading */}
+                  <h2 className="text-[23px] sm:text-[28px] font-bold text-white tracking-tight leading-snug">
+                    Follow Us on Instagram to <span className="text-amber-400">Unlock Your Wedding Photos!</span>
+                  </h2>
+
+                  {/* Supporting Description */}
+                  <p className="text-[16px] sm:text-[17px] text-stone-300 leading-relaxed font-normal">
+                    Follow our Instagram page to support our photography and stay updated with wedding highlights.
+                  </p>
+
+                  {/* Guide Video (If configured) */}
+                  {embedVideo && (
+                    <div className="my-5 rounded-2xl overflow-hidden border border-stone-800 bg-black/60 shadow-inner">
+                      {embedVideo.type === 'iframe' && (
+                        <div className="relative aspect-video w-full">
+                          <iframe
+                            src={embedVideo.src}
+                            title="Follow Guide Video"
+                            className="absolute inset-0 w-full h-full"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        </div>
+                      )}
+                      {embedVideo.type === 'video' && (
+                        <div className="relative aspect-video w-full bg-black">
+                          <video
+                            src={embedVideo.src}
+                            controls
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      {embedVideo.type === 'fallback' && (
+                        <div className="p-4 text-center">
+                          <a
+                            href={embedVideo.src}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:underline"
+                          >
+                            <Play className="w-4 h-4" /> Watch follow instructions video
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Primary Instagram Action Button */}
+                  <a
+                    href={project.instagramProfileUrl || 'https://www.instagram.com/wedding_yatra_studio'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleInstagramClick}
+                    className="group relative flex items-center justify-center gap-3 w-full py-4 px-6 rounded-2xl text-white font-bold text-sm sm:text-base shadow-xl transition-all duration-300 transform active:scale-[0.98] bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:from-purple-500 hover:via-pink-500 hover:to-amber-400 hover:shadow-pink-500/20 tracking-wider uppercase"
+                  >
+                    <Instagram className="w-5 h-5 transition-transform group-hover:scale-110" />
+                    <span>FOLLOW ON INSTAGRAM</span>
+                    <ExternalLink className="w-4 h-4 opacity-75" />
+                  </a>
+
+                  {/* Important Return Instruction */}
+                  <div className="mt-4 p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/50 text-amber-300 text-[15px] sm:text-[16px] font-bold leading-snug flex items-start sm:items-center gap-3 shadow-lg">
+                    <span className="text-xl shrink-0 mt-0.5 sm:mt-0" aria-hidden="true">👉</span>
+                    <span>
+                      <strong className="text-amber-200 uppercase tracking-wide">IMPORTANT:</strong> After following, come back to this page to view your wedding photos.
+                    </span>
+                  </div>
+
+                  {/* Gentle Fallback Manual Link */}
+                  {hasClickedInstagram && (
+                    <div className="text-center pt-2">
+                      <button
+                        type="button"
+                        onClick={handleManualUnlock}
+                        className="text-2xs text-stone-400 hover:text-amber-400 transition underline underline-offset-2"
+                      >
+                        Already followed on Instagram? Tap here to unlock photos
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>
 
-            {/* Step 2: Access Event Photos */}
-            <section className="bg-stone-900/60 border border-stone-800/80 rounded-3xl p-5 sm:p-7 shadow-2xl space-y-4">
+            {/* Step 2: Access Event Photos Card */}
+            <section
+              className={`border rounded-3xl p-5 sm:p-7 shadow-2xl space-y-4 transition-all duration-300 ${
+                hasReturned
+                  ? 'bg-stone-900/80 border-amber-500/40 ring-1 ring-amber-500/20 shadow-amber-950/20'
+                  : 'bg-stone-900/60 border-stone-800/80'
+              }`}
+            >
               <div className="flex items-center gap-3">
                 <span
                   className={`flex items-center justify-center w-7 h-7 rounded-full font-bold text-xs border transition-colors ${
-                    hasOpenedInstagram
+                    hasReturned
                       ? 'bg-amber-500 text-stone-950 border-amber-400 shadow-sm shadow-amber-500/50'
                       : 'bg-stone-800 text-stone-400 border-stone-700'
                   }`}
@@ -407,30 +569,42 @@ export const WeddingQrLanding = () => {
                   2
                 </span>
                 <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Access Event Photos
+                  Access Your Wedding Photos
                 </h2>
               </div>
 
-              {!hasOpenedInstagram && (
-                <p className="text-xs text-stone-400 leading-relaxed">
-                  Please tap the Instagram button above first to unlock your event photo access.
-                </p>
-              )}
+              <p className="text-xs sm:text-sm text-stone-400 leading-relaxed">
+                {hasReturned
+                  ? 'Your wedding memories are ready to view and download.'
+                  : 'Follow us on Instagram first, then return here to continue.'}
+              </p>
 
               <button
                 type="button"
-                disabled={!hasOpenedInstagram}
+                disabled={!hasReturned}
                 onClick={handleProceedToPhotos}
-                aria-disabled={!hasOpenedInstagram}
-                className={`w-full py-4 px-6 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-300 ${
-                  hasOpenedInstagram
-                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-stone-950 shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-[0.98] cursor-pointer ring-2 ring-amber-500/20'
+                aria-disabled={!hasReturned}
+                className={`w-full py-4 px-6 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all duration-300 tracking-wider uppercase ${
+                  hasReturned
+                    ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-stone-950 shadow-xl shadow-amber-500/25 hover:brightness-110 active:scale-[0.98] cursor-pointer ring-4 ring-amber-500/30 animate-pulse'
                     : 'bg-stone-800/50 text-stone-500 cursor-not-allowed border border-stone-800/80 select-none'
                 }`}
               >
-                <span>Continue to Wedding Photos</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>CONTINUE TO WEDDING PHOTOS</span>
+                <ArrowRight className="w-5 h-5 font-bold" />
               </button>
+
+              {!hasReturned && (
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={handleManualUnlock}
+                    className="text-2xs text-stone-500 hover:text-amber-400 transition underline underline-offset-2"
+                  >
+                    Already followed on Instagram? Tap here to continue
+                  </button>
+                </div>
+              )}
             </section>
           </main>
         </>

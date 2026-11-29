@@ -87,7 +87,7 @@ export const Portfolio = () => {
                 <Link to={`/${item.slug}`} aria-label={`View ${item.title} story`} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-accent">
                   <SmoothImage
                     asset={item.image}
-                    alt={item.title ? `${item.title} — Wedding Photography in Indore` : 'Wedding photography portfolio'}
+                    alt={item.title}
                     ratio={RATIOS[item.span] ?? RATIOS.std}
                     className="w-full"
                     sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
@@ -110,19 +110,13 @@ export const Portfolio = () => {
           </p>
         )}
 
-        <Reveal className="mt-8 flex flex-wrap items-center justify-center gap-4 sm:mt-12">
-          {(showAll || items.length < total || items.length > PHONE_LIMIT) && (
+        {(showAll || items.length < total || items.length > PHONE_LIMIT) && (
+          <Reveal className={cn("mt-8 flex justify-center sm:mt-12", !showAll && items.length === total && "sm:hidden")}>
             <SiteButton variant="ghost" aria-controls="portfolio-grid" aria-expanded={showAll} onClick={() => setShowAll((current) => !current)}>
               {showAll ? 'Show Featured Work' : portfolio.ctaLabel || 'View All Work'}
             </SiteButton>
-          )}
-          <Link
-            to="/portfolio"
-            className="inline-flex min-h-[44px] items-center gap-1.5 px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-site-accent hover:text-site-ink transition"
-          >
-            Explore Full Portfolio <ArrowUpRight className="h-4 w-4" />
-          </Link>
-        </Reveal>
+          </Reveal>
+        )}
       </div>
     </section>
   );

@@ -26,6 +26,9 @@ export const driveGalleryApi = {
   getGallery: (id) =>
     api.get(`/drive-galleries/${id}`).then((res) => res.data?.data || res.data),
 
+  getAnalytics: (id) =>
+    api.get(`/drive-galleries/${id}/analytics`).then((res) => res.data?.data || res.data),
+
   createGallery: (data) =>
     api.post('/drive-galleries', data).then((res) => res.data?.data || res.data),
 
@@ -44,17 +47,53 @@ export const driveGalleryApi = {
   duplicateGallery: (id) =>
     api.post(`/drive-galleries/${id}/duplicate`).then((res) => res.data?.data || res.data),
 
-  validateFolder: (driveFolderUrl) =>
-    api.post('/drive-galleries/validate-folder', { driveFolderUrl }).then((res) => res.data?.data || res.data),
+  validateFolder: (input) => {
+    let payload = {};
+    if (Array.isArray(input)) {
+      payload = { driveFolderUrls: input };
+    } else if (typeof input === 'object' && input !== null) {
+      payload = input;
+    } else {
+      payload = { driveFolderUrl: input };
+    }
+    return api.post('/drive-galleries/validate-folder', payload).then((res) => res.data?.data || res.data);
+  },
 
   checkSlug: (slug, excludeId = null) =>
     api.post('/drive-galleries/check-slug', { slug, excludeId }).then((res) => res.data?.data || res.data),
 
   // ─── Public Endpoints (No Auth Needed) ─────────────────────────────────────
-  getPublicGallery: (slug) =>
-    publicClient.get(`/drive-galleries/${slug}`).then((res) => res.data?.data || res.data),
+  getPublicGallery: (slug, headers = {}) =>
+    publicClient.get(`/drive-galleries/${slug}`, { headers }).then((res) => res.data?.data || res.data),
 
-  trackDownload: (slug) =>
-    publicClient.post(`/drive-galleries/${slug}/download-event`).then((res) => res.data?.data || res.data).catch(() => {}),
+  trackDownload: (slug, payload = {}) =>
+    publicClient.post(`/drive-galleries/${slug}/download-event`, payload).then((res) => res.data?.data || res.data).catch(() => {}),
+
+  pingEngagement: (slug, payload = {}) =>
+    publicClient.post(`/drive-galleries/${slug}/ping`, payload).then((res) => res.data?.data || res.data).catch(() => {}),
 };
+
+export function getOrCreateViewerId() {
+  try {
+    let viewerId = localStorage.getItem('dp_viewer_id');
+    if (!viewerId) {
+      viewerId = 'dp_v_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+      localStorage.setItem('dp_viewer_id', viewerId);
+    }
+    return viewerId;
+  } catch {
+    return 'dp_v_guest_' + Date.now().toString(36);
+  }
+}
+
+export function getViewerAnalyticsHeaders() {
+  const viewerId = getOrCreateViewerId();
+  const screen = typeof window !== 'undefined' ? `${window.screen?.width || 0}x${window.screen?.height || 0}` : '';
+  const referrer = typeof document !== 'undefined' ? document.referrer || '' : '';
+  return {
+    'x-viewer-id': viewerId,
+    'x-viewer-screen': screen,
+    'x-viewer-referrer': referrer,
+  };
+}
 

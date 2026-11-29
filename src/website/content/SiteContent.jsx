@@ -50,8 +50,8 @@ const setLinkCanonical = (href) => {
 
 const updateDocumentMetadata = (site) => {
   const brandName = site?.brand?.name || 'Dynamic Photography';
-  const title = site?.seo?.title || 'Wedding Photographer in Indore | Dynamic Photography';
-  const description = site?.seo?.description || 'Dynamic Photography offers professional wedding and pre-wedding photography in Indore, including candid photography, cinematic wedding films and couple portraits.';
+  const title = site?.seo?.title || `${brandName} — Best Wedding & Pre-Wedding Photographer in Indore`;
+  const description = site?.seo?.description || site?.brand?.tagline || 'Cinematic wedding stories & candid photography in Indore, Madhya Pradesh.';
   const keywords = Array.isArray(site?.seo?.keywords) && site.seo.keywords.length > 0
     ? site.seo.keywords.join(', ')
     : 'wedding photographer in indore, best photographer in indore, pre wedding shoot indore, candid wedding photographer indore, cinematic wedding films indore';

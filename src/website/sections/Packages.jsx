@@ -54,7 +54,7 @@ export const Packages = () => {
             >
               <SmoothImage
                 asset={item.image}
-                alt={`${item.name} wedding photography package — Dynamic Photography`}
+                alt={`${item.name} package`}
                 ratio="4 / 3"
                 sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
               />
@@ -113,20 +113,12 @@ export const Packages = () => {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                href="/customize"
-                className="inline-flex shrink-0 items-center gap-2 bg-site-accent px-8 py-3.5 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:opacity-90"
-              >
-                <Sparkles className="h-4 w-4" /> Customize Your Package
-              </a>
-              <a
-                href="/packages"
-                className="inline-flex shrink-0 items-center gap-1.5 border border-site-ink/20 px-6 py-3.5 text-xs font-semibold uppercase tracking-wider text-site-ink transition hover:bg-site-paper-alt"
-              >
-                Compare Packages
-              </a>
-            </div>
+            <a
+              href="/customize"
+              className="inline-flex shrink-0 items-center gap-2 bg-site-accent px-8 py-3.5 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:opacity-90"
+            >
+              <Sparkles className="h-4 w-4" /> Customize Your Package
+            </a>
           </div>
         </Reveal>
 

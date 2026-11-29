@@ -24,4 +24,5 @@ export const weddingQrApi = {
   getAnalyticsGalleries: (params) => api.get('/wedding-qr-projects/analytics/galleries', { params }).then(unwrap),
   getAnalyticsNotifications: (params) => api.get('/wedding-qr-projects/analytics/notifications', { params }).then(unwrap),
   getAnalyticsComparison: (params) => api.get('/wedding-qr-projects/analytics/comparison', { params }).then(unwrap),
+  getAnalyticsAudience: (params) => api.get('/wedding-qr-projects/analytics/audience', { params }).then(unwrap),
 };

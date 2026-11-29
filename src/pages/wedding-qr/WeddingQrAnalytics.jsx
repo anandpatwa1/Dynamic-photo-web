@@ -38,6 +38,14 @@ import {
   TrendingUp,
   Users,
   XCircle,
+  Smartphone,
+  Monitor,
+  Tablet,
+  Globe,
+  MapPin,
+  Compass,
+  MessageCircle,
+  QrCode,
 } from 'lucide-react';
 import {
   Badge,
@@ -65,6 +73,74 @@ const CHART_COLORS = {
   axis: '#64748B',
 };
 
+function formatTimeAgo(dateString) {
+  if (!dateString) return 'Just now';
+  const diffMs = Date.now() - new Date(dateString).getTime();
+  const diffSec = Math.max(0, Math.floor(diffMs / 1000));
+  if (diffSec < 45) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour}h ago`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  return new Date(dateString).toLocaleDateString();
+}
+
+function getDeviceIcon(deviceType = '') {
+  const d = String(deviceType).toLowerCase();
+  if (d === 'desktop') return <Monitor className="w-4 h-4 text-blue-500" />;
+  if (d === 'tablet') return <Tablet className="w-4 h-4 text-amber-500" />;
+  return <Smartphone className="w-4 h-4 text-emerald-500" />;
+}
+
+function getAppBadge(appSource = '') {
+  const a = String(appSource).toLowerCase();
+  if (a.includes('whatsapp')) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+        <MessageCircle className="w-3 h-3" /> WhatsApp
+      </span>
+    );
+  }
+  if (a.includes('instagram')) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-medium bg-pink-50 text-pink-700 border border-pink-200">
+        <Instagram className="w-3 h-3" /> Instagram
+      </span>
+    );
+  }
+  if (a.includes('camera') || a.includes('qr')) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-medium bg-purple-50 text-purple-700 border border-purple-200">
+        <QrCode className="w-3 h-3" /> Camera QR
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-3xs font-medium bg-ink-100 text-ink-700">
+      <Globe className="w-3 h-3" /> Browser
+    </span>
+  );
+}
+
+function getEventBadge(eventType = '') {
+  switch (eventType) {
+    case 'landing_page_view':
+      return <Badge variant="secondary" className="text-3xs bg-blue-50 text-blue-700 border-blue-200">QR Scan / Visit</Badge>;
+    case 'instagram_profile_click':
+      return <Badge variant="secondary" className="text-3xs bg-pink-50 text-pink-700 border-pink-200">Instagram Tap</Badge>;
+    case 'continue_click':
+      return <Badge variant="secondary" className="text-3xs bg-amber-50 text-amber-700 border-amber-200">Continue Pressed</Badge>;
+    case 'contact_registration_completed':
+      return <Badge variant="secondary" className="text-3xs bg-emerald-50 text-emerald-700 border-emerald-200">Registered</Badge>;
+    case 'gallery_link_click':
+      return <Badge variant="secondary" className="text-3xs bg-purple-50 text-purple-700 border-purple-200">Album Clicked</Badge>;
+    default:
+      return <Badge variant="outline" className="text-3xs">{eventType.replace(/_/g, ' ')}</Badge>;
+  }
+}
+
 export const WeddingQrAnalytics = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -88,6 +164,7 @@ export const WeddingQrAnalytics = () => {
   const [galleryData, setGalleryData] = useState(null);
   const [notificationData, setNotificationData] = useState(null);
   const [comparisonData, setComparisonData] = useState([]);
+  const [audienceData, setAudienceData] = useState(null);
 
   // Calculate start/end dates from dateRange filter
   const dateFilterParams = useMemo(() => {
@@ -147,13 +224,14 @@ export const WeddingQrAnalytics = () => {
     };
 
     try {
-      const [sumRes, funRes, timeRes, galRes, notifRes, compRes] = await Promise.allSettled([
+      const [sumRes, funRes, timeRes, galRes, notifRes, compRes, audRes] = await Promise.allSettled([
         weddingQrApi.getAnalyticsSummary(params),
         weddingQrApi.getAnalyticsFunnel(params),
         weddingQrApi.getAnalyticsTimeline({ ...params, interval: timelineInterval }),
         weddingQrApi.getAnalyticsGalleries(params),
         weddingQrApi.getAnalyticsNotifications(params),
         weddingQrApi.getAnalyticsComparison(),
+        weddingQrApi.getAnalyticsAudience(params),
       ]);
 
       if (sumRes.status === 'fulfilled') setSummaryData(sumRes.value?.data || sumRes.value);
@@ -162,6 +240,7 @@ export const WeddingQrAnalytics = () => {
       if (galRes.status === 'fulfilled') setGalleryData(galRes.value?.data || galRes.value);
       if (notifRes.status === 'fulfilled') setNotificationData(notifRes.value?.data || notifRes.value);
       if (compRes.status === 'fulfilled') setComparisonData(compRes.value?.data || compRes.value || []);
+      if (audRes.status === 'fulfilled') setAudienceData(audRes.value?.data || audRes.value);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -1018,6 +1097,246 @@ export const WeddingQrAnalytics = () => {
             </p>
           </div>
         </div>
+      </Card>
+
+      {/* Audience & Technology Deep Analysis */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 className="text-base font-bold text-ink-900 flex items-center gap-2">
+              <Compass className="w-4 h-4 text-brand-600" />
+              <span>Audience & Technology Deep Analysis</span>
+            </h3>
+            <p className="text-2xs text-ink-500">
+              Hardware profile, in-app browser sources (WhatsApp/Instagram), and geographic city distribution of wedding guests.
+            </p>
+          </div>
+          <span className="text-3xs bg-brand-50 text-brand-700 border border-brand-200 px-2.5 py-1 rounded-full font-semibold">
+            Automated Guest Telemetry
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* 1. Device Hardware Breakdown */}
+          <Card className="p-4 bg-white border border-ink-100 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-ink-100 pb-2">
+              <h4 className="text-xs font-bold text-ink-900 flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-brand-600" /> Devices & Hardware
+              </h4>
+              <span className="text-3xs text-ink-400">Guest Devices</span>
+            </div>
+            <div className="space-y-2.5">
+              {(audienceData?.breakdowns?.devices || []).length > 0 ? (
+                audienceData.breakdowns.devices.map((d) => {
+                  const total = metrics.uniqueVisitors || metrics.totalVisits || 1;
+                  const pct = Math.min(100, Math.round((d.count / total) * 100));
+                  return (
+                    <div key={d.name} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="capitalize font-medium text-ink-700 flex items-center gap-1.5">
+                          {getDeviceIcon(d.name)} {d.name}
+                        </span>
+                        <span className="text-ink-500 font-mono text-3xs">
+                          {d.count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-ink-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-brand-500 rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-ink-400 py-3 text-center">No device hardware logged yet</p>
+              )}
+            </div>
+          </Card>
+
+          {/* 2. In-App Apps & Traffic */}
+          <Card className="p-4 bg-white border border-ink-100 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-ink-100 pb-2">
+              <h4 className="text-xs font-bold text-ink-900 flex items-center gap-2">
+                <Compass className="w-4 h-4 text-brand-600" /> Traffic & In-App Browser Sources
+              </h4>
+              <span className="text-3xs text-ink-400">Sharing Channels</span>
+            </div>
+            <div className="space-y-2">
+              {(audienceData?.breakdowns?.appSources || []).length > 0 ? (
+                audienceData.breakdowns.appSources.map((app) => (
+                  <div
+                    key={app.name}
+                    className="flex items-center justify-between p-2 rounded-lg bg-ink-50/70 border border-ink-100 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      {getAppBadge(app.name)}
+                      <span className="text-ink-800 font-medium text-2xs">{app.name}</span>
+                    </div>
+                    <span className="font-mono font-semibold text-ink-900 text-xs">{app.count} scans</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-ink-400 py-3 text-center">No traffic source recorded yet</p>
+              )}
+            </div>
+          </Card>
+
+          {/* 3. Top Visitor Cities */}
+          <Card className="p-4 bg-white border border-ink-100 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-ink-100 pb-2">
+              <h4 className="text-xs font-bold text-ink-900 flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-brand-600" /> Top Visitor Cities
+              </h4>
+              <span className="text-3xs text-ink-400">Location Distribution</span>
+            </div>
+            <div className="space-y-2">
+              {(audienceData?.breakdowns?.cities || []).length > 0 ? (
+                audienceData.breakdowns.cities.slice(0, 6).map((c) => (
+                  <div
+                    key={c.name}
+                    className="flex items-center justify-between py-1.5 border-b border-ink-100 last:border-0 text-xs"
+                  >
+                    <span className="text-ink-700 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                      {c.name}
+                    </span>
+                    <span className="font-mono text-ink-900 font-semibold text-2xs">{c.count} visitors</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-ink-400 py-3 text-center">No location records captured yet</p>
+              )}
+            </div>
+          </Card>
+
+          {/* 4. Operating Systems & Browsers */}
+          <Card className="p-4 bg-white border border-ink-100 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-ink-100 pb-2">
+              <h4 className="text-xs font-bold text-ink-900 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-brand-600" /> Operating Systems & Browsers
+              </h4>
+              <span className="text-3xs text-ink-400">Environment</span>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {(audienceData?.breakdowns?.operatingSystems || []).map((os) => (
+                <span
+                  key={os.name}
+                  className="px-2.5 py-1 rounded-lg bg-ink-50 border border-ink-200 text-ink-800 text-xs flex items-center gap-1.5"
+                >
+                  <span className="font-semibold">{os.name}:</span> {os.count}
+                </span>
+              ))}
+              {(audienceData?.breakdowns?.browsers || []).map((b) => (
+                <span
+                  key={b.name}
+                  className="px-2.5 py-1 rounded-lg bg-ink-50 border border-ink-200 text-ink-600 text-2xs flex items-center gap-1.5"
+                >
+                  <span>{b.name}:</span> {b.count}
+                </span>
+              ))}
+              {(!audienceData?.breakdowns?.operatingSystems || audienceData.breakdowns.operatingSystems.length === 0) && (
+                <p className="text-xs text-ink-400 py-3 text-center w-full">No OS or browser data captured yet</p>
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Live Guest Activity Stream */}
+      <Card className="p-5 border border-ink-100 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-ink-100 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-ink-900 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-brand-600" />
+              <span>Live Guest Activity Stream</span>
+            </h3>
+            <p className="text-2xs text-ink-500">
+              Real-time audit log of recent QR code scans, Instagram taps, and registrations.
+            </p>
+          </div>
+          <span className="text-2xs text-ink-400">
+            {audienceData?.recentActivity?.length || 0} recent interactions
+          </span>
+        </div>
+
+        {(audienceData?.recentActivity || []).length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-ink-100 text-ink-400 font-semibold uppercase text-3xs tracking-wider bg-ink-50">
+                  <th className="py-2.5 px-3">Time</th>
+                  <th className="py-2.5 px-3">Action / Step</th>
+                  <th className="py-2.5 px-3">Device & App</th>
+                  <th className="py-2.5 px-3">Location</th>
+                  <th className="py-2.5 px-3 font-mono">Session ID</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-100">
+                {audienceData.recentActivity.map((act) => {
+                  const dev = act.device || {};
+                  const loc = act.location || {};
+                  const locationStr = loc.city
+                    ? `${loc.city}, ${loc.region || loc.country || ''}`
+                    : 'Indore, MP';
+
+                  return (
+                    <tr key={act._id} className="hover:bg-ink-50/60 transition">
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="font-semibold text-ink-900 block text-2xs">
+                          {formatTimeAgo(act.timestamp)}
+                        </span>
+                        <span className="text-3xs text-ink-400">
+                          {act.timestamp ? new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-1.5">
+                          {getEventBadge(act.eventType)}
+                          {act.galleryTitle && (
+                            <span className="text-3xs font-medium text-purple-700 truncate max-w-[120px]">
+                              {act.galleryTitle}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-2">
+                          {getDeviceIcon(dev.type)}
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-ink-800 text-2xs">
+                                {dev.os || 'Android'}
+                              </span>
+                              {dev.appSource && dev.appSource !== 'Direct / Browser' && (
+                                getAppBadge(dev.appSource)
+                              )}
+                            </div>
+                            <span className="text-3xs text-ink-400 block font-mono">
+                              {dev.browser || 'Browser'} {dev.screenResolution ? `• ${dev.screenResolution}` : ''}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-2xs text-ink-700 whitespace-nowrap">
+                        <div className="flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-ink-400 shrink-0" />
+                          <span className="truncate max-w-[150px]">{locationStr}</span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-3xs text-ink-500 whitespace-nowrap">
+                        {act.sessionId ? act.sessionId.slice(0, 16) + '...' : 'Guest'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState compact icon={Clock} title="No recent activity logged" />
+        )}
       </Card>
 
       {/* Event-Level Comparison Table (Section 10) */}

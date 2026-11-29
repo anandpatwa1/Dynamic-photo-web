@@ -19,6 +19,7 @@ import {
   AlertCircle,
   QrCode,
   ShieldAlert,
+  BarChart2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -32,6 +33,7 @@ import {
 } from '@/components/ui';
 import { CRM } from '@/routes/paths';
 import { driveGalleryApi } from '@/api/driveGalleryApi';
+import { DriveGalleryAnalyticsModal } from './DriveGalleryAnalyticsModal';
 
 export const DriveGalleriesList = () => {
   const navigate = useNavigate();
@@ -41,6 +43,7 @@ export const DriveGalleriesList = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [syncingId, setSyncingId] = useState(null);
   const [deleteModal, setDeleteModal] = useState({ open: false, gallery: null });
+  const [analyticsModal, setAnalyticsModal] = useState({ open: false, gallery: null });
   const [deleting, setDeleting] = useState(false);
 
   const fetchGalleries = useCallback(async () => {
@@ -267,9 +270,16 @@ export const DriveGalleriesList = () => {
                       )}
                     </div>
 
-                    {/* Photo count pill */}
-                    <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-xs text-white text-3xs font-medium px-2 py-0.5 rounded-full">
-                      {gallery.totalPhotos || 0} photos
+                    {/* Photo & Folder Count Pill */}
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                      {gallery.driveFolders?.length > 1 && (
+                        <span className="bg-brand-600/90 backdrop-blur-xs text-white text-3xs font-semibold px-2 py-0.5 rounded-full shadow-xs">
+                          {gallery.driveFolders.length} folders
+                        </span>
+                      )}
+                      <span className="bg-black/60 backdrop-blur-xs text-white text-3xs font-medium px-2 py-0.5 rounded-full">
+                        {gallery.totalPhotos || 0} photos
+                      </span>
                     </div>
 
                     {/* Quick view button overlay */}
@@ -315,19 +325,40 @@ export const DriveGalleriesList = () => {
                     </div>
 
                     {/* Stats & Meta */}
-                    <div className="flex items-center justify-between text-3xs text-ink-400 pt-1">
-                      <span>Views: <strong className="text-ink-700">{gallery.analytics?.views || 0}</strong></span>
-                      <span>
+                    <div className="flex flex-col gap-1 text-3xs text-ink-500 pt-1.5 border-t border-ink-100">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Eye className="w-3 h-3 text-brand-600 shrink-0" />
+                          <span>
+                            Views: <strong className="text-ink-800">{gallery.analytics?.views || 0}</strong>
+                            {typeof gallery.analytics?.uniqueViews === 'number' && gallery.analytics.uniqueViews > 0 && (
+                              <span className="text-ink-400 font-normal"> ({gallery.analytics.uniqueViews} unique)</span>
+                            )}
+                          </span>
+                          {typeof gallery.analytics?.downloads === 'number' && gallery.analytics.downloads > 0 && (
+                            <span className="text-ink-400">• <strong className="text-purple-700 font-semibold">{gallery.analytics.downloads}</strong> dl</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAnalyticsModal({ open: true, gallery })}
+                          className="text-brand-600 hover:text-brand-700 font-semibold inline-flex items-center gap-1 hover:underline shrink-0"
+                          title="Open viewer insights"
+                        >
+                          <BarChart2 className="w-3 h-3" /> Insights
+                        </button>
+                      </div>
+                      <div className="text-ink-400 text-3xs">
                         {gallery.lastSyncedAt
                           ? `Synced: ${new Date(gallery.lastSyncedAt).toLocaleDateString()}`
                           : 'Never synced'}
-                      </span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Card Action Bar */}
-                <div className="p-3 border-t border-ink-100 bg-ink-50/40 flex items-center justify-between gap-1">
+                <div className="p-3 border-t border-ink-100 bg-ink-50/40 flex items-center justify-between gap-1 flex-wrap">
                   <div className="flex items-center gap-1">
                     <Button
                       as={Link}
@@ -337,6 +368,15 @@ export const DriveGalleriesList = () => {
                       icon={Edit3}
                     >
                       Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      icon={BarChart2}
+                      onClick={() => setAnalyticsModal({ open: true, gallery })}
+                      title="View visitor analytics"
+                    >
+                      Analytics
                     </Button>
                     <Button
                       variant="ghost"
@@ -443,6 +483,13 @@ export const DriveGalleriesList = () => {
           </div>
         </div>
       )}
+
+      {/* Gallery Visitor Analytics Modal */}
+      <DriveGalleryAnalyticsModal
+        open={analyticsModal.open}
+        onClose={() => setAnalyticsModal({ open: false, gallery: null })}
+        gallery={analyticsModal.gallery}
+      />
     </div>
   );
 };

@@ -37,16 +37,10 @@ export const About = () => {
               </Reveal>
             )}
 
-            <Reveal delay={320} className="mt-9 flex flex-wrap items-center gap-4">
+            <Reveal delay={320} className="mt-9">
               <SiteButton href="#contact" variant="ghost">
                 {about.ctaLabel?.toLowerCase().includes('about') ? 'Talk about your shoot' : about.ctaLabel || 'Talk about your shoot'}
               </SiteButton>
-              <a
-                href="/about"
-                className="inline-flex min-h-[44px] items-center text-xs font-semibold uppercase tracking-wider text-site-accent hover:text-site-ink transition"
-              >
-                Learn More About Us →
-              </a>
             </Reveal>
           </div>
 
@@ -54,7 +48,7 @@ export const About = () => {
           <Reveal delay={120} className="lg:order-last">
             <SmoothImage
               asset={about.portrait}
-              alt={about.portrait?.alt || 'Dynamic Photography — Wedding Photographer in Indore studio team'}
+              alt={about.portrait?.alt || 'Photography by our studio'}
               ratio="4 / 5"
               sizes="(min-width: 1024px) 45vw, 100vw"
             />

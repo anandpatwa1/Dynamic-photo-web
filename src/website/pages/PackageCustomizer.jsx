@@ -91,7 +91,14 @@ export const PackageCustomizer = () => {
           studio: data.studio || null,
         });
         // Initial deliverables state (all enabled by default)
-        setDeliverables((data.deliverables || []).map((d) => ({ text: d.text, note: d.note, disabled: false })));
+        setDeliverables((data.deliverables || []).map((d) => ({
+          _id: d._id,
+          text: d.text,
+          note: d.note,
+          price: Number(d.price) || 0,
+          mrp: Number(d.mrp) || Number(d.price) || 0,
+          disabled: false,
+        })));
         setLoading(false);
       })
       .catch((err) => {
@@ -240,6 +247,7 @@ export const PackageCustomizer = () => {
           itemIds: d.itemIds,
         })),
         deliverables: deliverables.map((d) => ({
+          _id: d._id,
           text: d.text,
           disabled: Boolean(d.disabled),
         })),
@@ -843,12 +851,28 @@ export const PackageCustomizer = () => {
                       <Package className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className={cn(
-                        'text-sm font-medium',
-                        deliv.disabled ? 'text-site-muted line-through' : 'text-site-ink',
-                      )}>
-                        {deliv.text}
-                      </p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className={cn(
+                          'text-sm font-medium',
+                          deliv.disabled ? 'text-site-muted line-through' : 'text-site-ink',
+                        )}>
+                          {deliv.text}
+                        </p>
+                        {deliv.price > 0 ? (
+                          <span className={cn(
+                            'text-2xs font-semibold px-2 py-0.5 rounded-full border',
+                            deliv.disabled
+                              ? 'text-site-muted border-site-line bg-site-paper-alt'
+                              : 'text-site-accent border-site-accent/30 bg-site-sand'
+                          )}>
+                            + ₹{deliv.price.toLocaleString('en-IN')}
+                          </span>
+                        ) : (
+                          <span className="text-3xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                            Included
+                          </span>
+                        )}
+                      </div>
                       {deliv.note && (
                         <p className="text-xs text-site-body">{deliv.note}</p>
                       )}
@@ -1070,10 +1094,20 @@ export const PackageCustomizer = () => {
                       .map((d, i) => (
                         <div
                           key={i}
-                          className="flex items-start gap-2.5 rounded-xl border border-site-line/60 bg-site-paper-alt p-3.5 text-xs text-site-ink"
+                          className="flex items-center justify-between gap-2.5 rounded-xl border border-site-line/60 bg-site-paper-alt p-3.5 text-xs text-site-ink"
                         >
-                          <Package className="mt-0.5 h-4 w-4 shrink-0 text-site-accent" />
-                          <span>{d.text}</span>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <Package className="mt-0.5 h-4 w-4 shrink-0 text-site-accent" />
+                            <div className="min-w-0">
+                              <span className="font-medium text-site-ink">{d.text}</span>
+                              {d.note && <p className="text-3xs text-site-muted mt-0.5">{d.note}</p>}
+                            </div>
+                          </div>
+                          {d.price > 0 && (
+                            <span className="text-2xs font-semibold text-site-accent whitespace-nowrap bg-site-sand px-2 py-0.5 rounded-full border border-site-accent/20">
+                              + ₹{d.price.toLocaleString('en-IN')}
+                            </span>
+                          )}
                         </div>
                       ))}
                   </div>

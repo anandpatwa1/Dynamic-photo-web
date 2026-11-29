@@ -190,42 +190,54 @@ export const WeddingQrProjects = () => {
       header: 'Project / Event',
       label: 'Project / Event',
       render: (row) => (
-        <div className="min-w-0 max-w-xs">
-          <div className="flex items-center gap-2">
-            <Link
-              to={CRM.weddingQrEdit(row._id)}
-              className="font-semibold text-ink-900 hover:text-brand-600 transition truncate"
-            >
-              {row.name}
-            </Link>
-            {row.isActive ? (
-              <Badge tone="brand" size="xs">Active</Badge>
-            ) : (
-              <Badge tone="default" size="xs">Inactive</Badge>
-            )}
-          </div>
-          {row.description && (
-            <p className="text-2xs text-ink-500 truncate mt-0.5">{row.description}</p>
+        <div className="flex items-center gap-2.5 min-w-0 max-w-xs">
+          {row.coverImageUrl && (
+            <img
+              src={row.coverImageUrl}
+              alt=""
+              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-ink-200 bg-ink-100"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
           )}
-          <div className="flex items-center gap-1.5 mt-1">
-            <span className="font-mono text-2xs text-ink-400">/photos/{row.slug}</span>
-            <button
-              type="button"
-              onClick={() => copyPublicLink(row.slug)}
-              className="text-ink-400 hover:text-brand-600 transition"
-              title="Copy link"
-            >
-              <Copy className="w-3 h-3" />
-            </button>
-            <a
-              href={`/photos/${row.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-ink-400 hover:text-brand-600 transition"
-              title="Open public page"
-            >
-              <ExternalLink className="w-3 h-3" />
-            </a>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <Link
+                to={CRM.weddingQrEdit(row._id)}
+                className="font-semibold text-ink-900 hover:text-brand-600 transition truncate"
+              >
+                {row.name}
+              </Link>
+              {row.isActive ? (
+                <Badge tone="brand" size="xs">Active</Badge>
+              ) : (
+                <Badge tone="default" size="xs">Inactive</Badge>
+              )}
+            </div>
+            {row.description && (
+              <p className="text-2xs text-ink-500 truncate mt-0.5">{row.description}</p>
+            )}
+            <div className="flex items-center gap-1.5 mt-1">
+              <span className="font-mono text-2xs text-ink-400">/photos/{row.slug}</span>
+              <button
+                type="button"
+                onClick={() => copyPublicLink(row.slug)}
+                className="text-ink-400 hover:text-brand-600 transition"
+                title="Copy link"
+              >
+                <Copy className="w-3 h-3" />
+              </button>
+              <a
+                href={`/photos/${row.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-ink-400 hover:text-brand-600 transition"
+                title="Open public page"
+              >
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
         </div>
       ),
