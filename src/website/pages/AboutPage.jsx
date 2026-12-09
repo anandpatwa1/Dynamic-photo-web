@@ -142,7 +142,7 @@ const AboutContent = () => {
             </li>)}
           </ul>
           <p className="mt-8 text-site-body">Service areas: {business.areas.join(', ')}.</p>
-          <a href={business.instagram} target="_blank" rel="noreferrer" className="mt-4 inline-block text-site-accent underline">Dynamic Photography on Instagram — @wedding_yatra_studio</a>
+          <a href={business.instagram} target="_blank" rel="noreferrer" className="mt-4 inline-block text-site-accent underline">Dynamic Photography on Instagram — @dynamic.photography_studio</a>
         </div>
       </section>
 

@@ -4,7 +4,7 @@
 export const dynamicPhotography = {
   name: 'Dynamic Photography',
   founder: 'Anand Patwa',
-  instagram: 'https://www.instagram.com/wedding_yatra_studio/',
+  instagram: 'https://www.instagram.com/dynamic.photography_studio/',
   teamSize: '10+',
   team: [
     { name: 'Anand Patwa', role: 'Founder' },
