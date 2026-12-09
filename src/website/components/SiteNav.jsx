@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Menu, Sparkles, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useScrollSpy } from '../hooks/useScrollSpy';
@@ -63,8 +63,9 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
   }, [pathname]);
 
   const solid = forceSolid || scrolled || open;
-  const homeHref = pathname === '/' ? '#hero' : '/#hero';
-  const sectionHref = (id) => (pathname === '/' ? `#${id}` : `/#${id}`);
+  const isLinkActive = (link) => (
+    pathname === '/' ? activeId === link.id : pathname === link.to
+  );
 
   return (
     <>
@@ -82,8 +83,8 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
         )}
       >
         <div className="mx-auto flex h-20 max-w-8xl items-center justify-between gap-6 px-5 sm:px-8 lg:px-12">
-          <a
-            href={homeHref}
+          <Link
+            to="/"
             className={cn(
               'flex shrink-0 flex-col leading-none transition-colors duration-500',
               solid ? 'text-site-ink' : 'text-white',
@@ -96,17 +97,17 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
             <span className="mt-1 text-[0.5rem] font-medium uppercase tracking-[0.32em] opacity-80">
               {brand?.name ?? 'Dynamic Photography'}
             </span>
-          </a>
+          </Link>
 
           <nav aria-label="Primary" className="hidden lg:block">
             <ul className="flex items-center gap-9">
               {navLinks.map((link) => {
-                const isActive = activeId === link.id;
+                const isActive = isLinkActive(link);
                 return (
                   <li key={link.id}>
-                    <a
-                      href={sectionHref(link.id)}
-                      aria-current={isActive ? 'true' : undefined}
+                    <Link
+                      to={link.to}
+                      aria-current={isActive ? 'page' : undefined}
                       className={cn(
                         'relative py-2 text-site-eyebrow font-medium uppercase transition-colors duration-300',
                         'after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0',
@@ -119,7 +120,7 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
                       )}
                     >
                       {link.label}
-                    </a>
+                    </Link>
                   </li>
                 );
               })}
@@ -127,8 +128,8 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href="/customize"
+            <Link
+              to="/customize"
               className={cn(
                 'hidden shrink-0 items-center gap-1.5 px-4 py-2 text-site-eyebrow font-medium uppercase tracking-wider transition-colors duration-300 md:inline-flex border rounded-full',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-accent',
@@ -139,10 +140,10 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
             >
               <Sparkles className="h-3.5 w-3.5" />
               Customize Package
-            </a>
+            </Link>
 
-            <a
-              href={sectionHref('contact')}
+            <Link
+              to="/contact"
               className={cn(
                 'hidden shrink-0 px-6 py-3 text-site-eyebrow font-medium uppercase transition-colors duration-300 sm:inline-block',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-accent focus-visible:ring-offset-2',
@@ -152,7 +153,7 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
               )}
             >
               {enquiryLabel}
-            </a>
+            </Link>
 
             <button
               ref={toggleRef}
@@ -187,24 +188,24 @@ export const SiteNav = ({ brand, forceSolid = false }) => {
           <ul className="space-y-1">
             {navLinks.map((link) => (
               <li key={link.id}>
-                <a
-                  href={sectionHref(link.id)}
+                <Link
+                  to={link.to}
                   onClick={() => setOpen(false)}
                   className="block border-b border-site-line py-5 font-serif text-3xl font-light text-site-ink"
                 >
                   {link.label}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
 
-          <a
-            href={sectionHref('contact')}
+          <Link
+            to="/contact"
             onClick={() => setOpen(false)}
             className="mt-10 inline-block bg-site-ink px-8 py-4 text-center text-site-eyebrow font-medium uppercase text-white"
           >
             {enquiryLabel}
-          </a>
+          </Link>
         </nav>
       </div>
     </>

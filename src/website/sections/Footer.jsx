@@ -1,6 +1,6 @@
 import { Facebook, Instagram, Youtube } from 'lucide-react';
 import { useSiteContent } from '../content/SiteContent';
-import { useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { buildNavLinks } from '../navigation';
 
 const SOCIAL_ICONS = { instagram: Instagram, facebook: Facebook, youtube: Youtube };
@@ -8,10 +8,7 @@ const SOCIAL_ICONS = { instagram: Instagram, facebook: Facebook, youtube: Youtub
 export const Footer = () => {
   const content = useSiteContent();
   const { brand, contact } = content;
-  const { pathname } = useLocation();
   const navLinks = buildNavLinks(content);
-  // On a story page `#portfolio` would stay on that page; go home first.
-  const base = pathname === '/' ? '' : '/';
   const year = new Date().getFullYear();
 
   return (
@@ -26,6 +23,14 @@ export const Footer = () => {
               {brand?.name}
             </p>
             <p className="mt-5 max-w-xs text-sm leading-relaxed">{brand?.tagline}</p>
+            <div className="mt-6">
+              <Link
+                to="/packages"
+                className="inline-block border border-white/25 px-5 py-2.5 text-site-eyebrow font-medium uppercase tracking-wider text-white transition-colors hover:border-white hover:bg-white hover:text-site-ink"
+              >
+                View Packages
+              </Link>
+            </div>
           </div>
 
           <nav aria-label="Footer">
@@ -33,9 +38,9 @@ export const Footer = () => {
             <ul className="mt-5 space-y-3">
               {navLinks.map((link) => (
                 <li key={link.id}>
-                  <a href={`${base}#${link.id}`} className="inline-block py-1 text-sm transition-colors hover:text-white">
+                  <Link to={link.to} className="inline-block py-1 text-sm transition-colors hover:text-white">
                     {link.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>

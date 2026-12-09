@@ -13,9 +13,20 @@ export const DEFAULT_ORDER = ['hero', 'featured', 'portfolio', 'packages', 'abou
 export const NAV_DEFAULTS = {
   hero: 'Home',
   portfolio: 'Portfolio',
+  services: 'Services',
   packages: 'Packages',
   about: 'About Us',
   contact: 'Contact',
+};
+
+/** Dedicated page routes for built-in navigation items. */
+export const NAV_ROUTES = {
+  hero: '/',
+  portfolio: '/portfolio',
+  services: '/services',
+  packages: '/packages',
+  about: '/about',
+  contact: '/contact',
 };
 
 /**
@@ -60,14 +71,48 @@ export const composePage = (content) => {
 /** Menu links for the header and footer, following the page order. */
 export const buildNavLinks = (content) => {
   const labels = content?.settings?.navLabels ?? {};
+  const links = [];
+  let servicesAdded = false;
 
-  return composePage(content).flatMap((entry) => {
+  composePage(content).forEach((entry) => {
     if (entry.type === 'custom') {
-      return entry.section.showInNav
-        ? [{ id: entry.section.slug, label: entry.section.navLabel || entry.section.title }]
-        : [];
+      if (entry.section.showInNav) {
+        links.push({
+          id: entry.section.slug,
+          label: entry.section.navLabel || entry.section.title,
+          to: `/#${entry.section.slug}`,
+        });
+      }
+      return;
     }
-    if (!NAV_DEFAULTS[entry.key]) return [];
-    return [{ id: entry.key, label: labels[entry.key] || NAV_DEFAULTS[entry.key] }];
+
+    if (!NAV_DEFAULTS[entry.key]) return;
+    links.push({
+      id: entry.key,
+      label: labels[entry.key] || NAV_DEFAULTS[entry.key],
+      to: NAV_ROUTES[entry.key] || `/#${entry.key}`,
+    });
+
+    if (entry.key === 'portfolio' && !servicesAdded) {
+      links.push({
+        id: 'services',
+        label: labels.services || NAV_DEFAULTS.services,
+        to: NAV_ROUTES.services,
+      });
+      servicesAdded = true;
+    }
   });
+
+  if (!servicesAdded) {
+    const packagesIdx = links.findIndex((l) => l.id === 'packages');
+    const servicesLink = {
+      id: 'services',
+      label: labels.services || NAV_DEFAULTS.services,
+      to: NAV_ROUTES.services,
+    };
+    if (packagesIdx >= 0) links.splice(packagesIdx, 0, servicesLink);
+    else links.push(servicesLink);
+  }
+
+  return links;
 };
