@@ -306,7 +306,7 @@ export const Homepage = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-md">Featured in</CardTitle>
+            <CardTitle className="text-md">Worked in</CardTitle>
             <Button
               variant="secondary"
               size="sm"
