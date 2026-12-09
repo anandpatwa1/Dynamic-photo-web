@@ -18,9 +18,9 @@ export const tokenStore = {
     else localStorage.removeItem(BUSINESS_CONTEXT_KEY);
   },
   clearBusinessContext: () => localStorage.removeItem(BUSINESS_CONTEXT_KEY),
-  set: ({ accessToken }) => {
+  set: ({ accessToken, refreshToken }) => {
     if (accessToken) localStorage.setItem(TOKEN_KEY, accessToken);
-    localStorage.removeItem(REFRESH_KEY);
+    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
   },
   clear: () => {
     localStorage.removeItem(TOKEN_KEY);
@@ -81,9 +81,12 @@ api.interceptors.response.use(
         return api(config);
       } catch (refreshError) {
         refreshPromise = null;
-        tokenStore.clear();
-        // Let the app decide how to react rather than hard-navigating here.
-        window.dispatchEvent(new CustomEvent('auth:session-expired'));
+        const status = refreshError?.response?.status;
+        if (status === 401 || status === 403) {
+          tokenStore.clear();
+          // Let the app decide how to react rather than hard-navigating here.
+          window.dispatchEvent(new CustomEvent('auth:session-expired'));
+        }
         return Promise.reject(refreshError);
       }
     }

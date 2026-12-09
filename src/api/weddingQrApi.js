@@ -5,6 +5,15 @@ export const weddingQrApi = {
   get: (id) => api.get(`/wedding-qr-projects/${id}`).then(unwrap),
   create: (payload) => api.post('/wedding-qr-projects', payload).then(unwrap),
   update: (id, payload) => api.patch(`/wedding-qr-projects/${id}`, payload).then(unwrap),
+  uploadCover: (file) => {
+    const form = new FormData();
+    form.append('image', file);
+    return api
+      .post('/wedding-qr-projects/upload-cover', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then(unwrap);
+  },
   toggleStatus: (id, isActive) => api.patch(`/wedding-qr-projects/${id}/status`, { isActive }).then(unwrap),
   setGalleryStatus: (id, status) => api.patch(`/wedding-qr-projects/${id}/gallery-status`, { status }).then(unwrap),
   startNewEventCycle: (id) => api.post(`/wedding-qr-projects/${id}/new-cycle`).then(unwrap),

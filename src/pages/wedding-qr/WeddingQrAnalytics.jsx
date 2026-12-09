@@ -18,6 +18,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  Calendar,
   CheckCircle2,
   Clock,
   Eye,
@@ -151,7 +152,9 @@ export const WeddingQrAnalytics = () => {
   const [projectsList, setProjectsList] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
   const [selectedCycle, setSelectedCycle] = useState(initialCycle);
-  const [dateRange, setDateRange] = useState('30d'); // 7d, 30d, 90d, all
+  const [dateRange, setDateRange] = useState('30d'); // 7d, 30d, 90d, all, custom
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
   const [timelineInterval, setTimelineInterval] = useState('auto'); // auto, hourly, daily
 
   const [loading, setLoading] = useState(true);
@@ -169,6 +172,12 @@ export const WeddingQrAnalytics = () => {
   // Calculate start/end dates from dateRange filter
   const dateFilterParams = useMemo(() => {
     if (dateRange === 'all') return {};
+    if (dateRange === 'custom') {
+      const params = {};
+      if (customStartDate) params.startDate = new Date(`${customStartDate}T00:00:00`).toISOString();
+      if (customEndDate) params.endDate = new Date(`${customEndDate}T23:59:59.999`).toISOString();
+      return params;
+    }
     const end = new Date();
     const start = new Date();
     if (dateRange === '7d') start.setDate(start.getDate() - 7);
@@ -179,7 +188,7 @@ export const WeddingQrAnalytics = () => {
       startDate: start.toISOString(),
       endDate: end.toISOString(),
     };
-  }, [dateRange]);
+  }, [dateRange, customStartDate, customEndDate]);
 
   // Load project list for dropdown filter
   useEffect(() => {
@@ -201,13 +210,25 @@ export const WeddingQrAnalytics = () => {
     return projectsList.find((p) => String(p._id) === String(selectedProjectId));
   }, [projectsList, selectedProjectId]);
 
-  // Available cycles for current project
+  // Available cycles for current project (with start/end dates from eventCycleHistory)
   const availableCycles = useMemo(() => {
     if (!currentProject) return [];
     const maxCycle = currentProject.eventCycle || 1;
+    const historyMap = new Map(
+      (currentProject.eventCycleHistory || []).map((h) => [h.cycle, h]),
+    );
     const cycles = [];
     for (let c = 1; c <= maxCycle; c++) {
-      cycles.push(c);
+      const meta = historyMap.get(c);
+      const startedAt =
+        meta?.startedAt ||
+        (c === maxCycle ? currentProject.currentCycleStartedAt : null) ||
+        (c === 1 ? currentProject.createdAt : null);
+      cycles.push({
+        cycle: c,
+        startedAt,
+        endedAt: meta?.endedAt || null,
+      });
     }
     return cycles;
   }, [currentProject]);
@@ -254,11 +275,14 @@ export const WeddingQrAnalytics = () => {
   // Update query params when project or cycle changes
   const handleProjectChange = (projId) => {
     setSelectedProjectId(projId);
-    setSelectedCycle('all');
+    const matched = projectsList.find((p) => String(p._id) === String(projId));
+    const defaultCycle = matched && (matched.eventCycle || 1) > 1 ? String(matched.eventCycle) : 'all';
+    setSelectedCycle(defaultCycle);
     const newParams = new URLSearchParams(searchParams);
     if (projId === 'all') newParams.delete('projectId');
     else newParams.set('projectId', projId);
-    newParams.delete('cycle');
+    if (defaultCycle === 'all') newParams.delete('cycle');
+    else newParams.set('cycle', defaultCycle);
     setSearchParams(newParams);
   };
 
@@ -369,16 +393,21 @@ export const WeddingQrAnalytics = () => {
 
             {/* Event Cycle Selector (when specific project selected) */}
             {selectedProjectId !== 'all' && (
-              <div className="w-44">
+              <div className="w-60">
                 <Select
                   value={selectedCycle}
                   onChange={(e) => handleCycleChange(e.target.value)}
                   options={[
                     { value: 'all', label: 'All Event Cycles' },
-                    ...availableCycles.map((c) => ({
-                      value: String(c),
-                      label: `Cycle #${c} ${c === currentProject?.eventCycle ? '(Current)' : '(Archived)'}`,
-                    })),
+                    ...availableCycles.map((c) => {
+                      const dateLabel = c.startedAt
+                        ? ` · ${new Date(c.startedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' })}`
+                        : '';
+                      return {
+                        value: String(c.cycle),
+                        label: `Cycle #${c.cycle} ${c.cycle === currentProject?.eventCycle ? '(Current)' : '(Archived)'}${dateLabel}`,
+                      };
+                    }),
                   ]}
                   className="text-xs"
                 />
@@ -395,10 +424,31 @@ export const WeddingQrAnalytics = () => {
                   { value: '30d', label: 'Last 30 Days' },
                   { value: '90d', label: 'Last 90 Days' },
                   { value: 'all', label: 'All Time' },
+                  { value: 'custom', label: 'Custom Dates' },
                 ]}
                 className="text-xs"
               />
             </div>
+
+            {dateRange === 'custom' && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  aria-label="From date"
+                  className="px-2.5 py-1.5 rounded-lg border border-ink-200 text-xs text-ink-800 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+                <span className="text-2xs text-ink-400">to</span>
+                <input
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  aria-label="To date"
+                  className="px-2.5 py-1.5 rounded-lg border border-ink-200 text-xs text-ink-800 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                />
+              </div>
+            )}
           </div>
 
           {/* Active Filter Scope Info Pill */}
@@ -410,10 +460,62 @@ export const WeddingQrAnalytics = () => {
                 {selectedProjectId === 'all' ? 'All Projects' : currentProject?.name || 'Selected Project'}
               </strong>
               {selectedCycle !== 'all' ? ` · Cycle #${selectedCycle}` : ''}
-              {' · '}{dateRange === 'all' ? 'All time' : `Last ${dateRange.replace('d', '')} days`}
+              {' · '}
+              {dateRange === 'all'
+                ? 'All time'
+                : dateRange === 'custom'
+                ? `${customStartDate || 'Start'} → ${customEndDate || 'Today'}`
+                : `Last ${dateRange.replace('d', '')} days`}
             </span>
           </div>
         </div>
+
+        {/* Event Cycle Dates Strip when a specific project is selected */}
+        {selectedProjectId !== 'all' && availableCycles.length > 0 && (
+          <div className="mt-3 pt-3 border-t border-ink-100 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-3xs font-bold uppercase tracking-wider text-ink-500 mr-1">
+              <Calendar className="w-3.5 h-3.5 text-brand-600" />
+              Event Cycle Dates:
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCycleChange('all')}
+              className={`px-2.5 py-1 rounded-lg text-3xs border transition ${
+                selectedCycle === 'all'
+                  ? 'bg-brand-600 text-white border-brand-600 font-semibold'
+                  : 'bg-ink-50 text-ink-600 border-ink-200 hover:border-brand-300'
+              }`}
+            >
+              All Cycles
+            </button>
+            {[...availableCycles].reverse().map((c) => (
+              <button
+                key={c.cycle}
+                type="button"
+                onClick={() => handleCycleChange(String(c.cycle))}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-3xs border transition ${
+                  String(selectedCycle) === String(c.cycle)
+                    ? 'bg-brand-600 text-white border-brand-600 font-semibold'
+                    : 'bg-white text-ink-700 border-ink-200 hover:border-brand-300'
+                }`}
+              >
+                <span>
+                  Cycle #{c.cycle} {c.cycle === currentProject?.eventCycle ? '(Current)' : '(Old)'}
+                </span>
+                {c.startedAt && (
+                  <span className={String(selectedCycle) === String(c.cycle) ? 'text-brand-100' : 'text-ink-400'}>
+                    · Started{' '}
+                    {new Date(c.startedAt).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* KPI Cards Grid (10 Key Metrics) */}
@@ -1363,6 +1465,7 @@ export const WeddingQrAnalytics = () => {
                 <tr className="border-b border-ink-100 text-ink-400 font-semibold uppercase text-3xs tracking-wider">
                   <th className="py-2.5 px-3">Project & Slug</th>
                   <th className="py-2.5 px-3">Event Cycle</th>
+                  <th className="py-2.5 px-3">Cycle Dates</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3 text-right">Visits</th>
                   <th className="py-2.5 px-3 text-right">IG Clicks</th>
@@ -1385,6 +1488,34 @@ export const WeddingQrAnalytics = () => {
                         Cycle #{row.eventCycle}
                         {row.isCurrentCycle && ' (Active)'}
                       </span>
+                    </td>
+                    <td className="py-3 px-3 text-3xs text-ink-600 whitespace-nowrap">
+                      {row.startedAt ? (
+                        <div>
+                          <div>
+                            Started:{' '}
+                            <strong className="text-ink-800">
+                              {new Date(row.startedAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </strong>
+                          </div>
+                          {row.endedAt && (
+                            <div className="text-ink-400">
+                              Ended:{' '}
+                              {new Date(row.endedAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-ink-400">—</span>
+                      )}
                     </td>
                     <td className="py-3 px-3">
                       {row.galleryStatus === 'ready' ? (

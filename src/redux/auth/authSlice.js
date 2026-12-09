@@ -87,11 +87,14 @@ const authSlice = createSlice({
         state.initialising = false;
         if (action.payload.user?.accountScope === 'business') tokenStore.clearBusinessContext();
       })
-      .addCase(fetchMe.rejected, (state) => {
-        state.user = null;
-        state.business = null;
+      .addCase(fetchMe.rejected, (state, action) => {
+        const status = action.payload?.status;
         state.initialising = false;
-        tokenStore.clear();
+        if (status === 401 || status === 403) {
+          state.user = null;
+          state.business = null;
+          tokenStore.clear();
+        }
       })
 
       .addCase(logout.fulfilled, (state) => {

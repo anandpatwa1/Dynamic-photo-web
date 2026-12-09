@@ -219,7 +219,10 @@ export const WeddingQrLanding = () => {
 
   // Proceed to Next Page (or directly open photo gallery if only 1 gallery is configured)
   const handleProceedToPhotos = () => {
-    if (!hasReturned) return;
+    const hasInstagramUrl = Boolean(project?.instagramProfileUrl && project.instagramProfileUrl.trim());
+    const isFollowRequired = project?.followNecessary !== false;
+    const isAllowed = !hasInstagramUrl || !isFollowRequired || hasReturned;
+    if (!isAllowed) return;
     if (slug) {
       const sid = getAnonymousSessionId(slug);
       publicApi.trackWeddingQrEvent(slug, 'continue_click', { sessionId: sid }).catch(() => {});
@@ -353,6 +356,216 @@ export const WeddingQrLanding = () => {
   const embedVideo = getEmbedVideoUrl(project.guideVideoUrl);
   const isReady = project.galleryStatus === 'ready';
   const galleries = project.galleries || [];
+  const hasInstagram = Boolean(project.instagramProfileUrl && project.instagramProfileUrl.trim());
+  const followNecessary = project.followNecessary !== false;
+  const canProceed = !hasInstagram || !followNecessary || hasReturned;
+  const isStepGate = hasInstagram && followNecessary;
+
+  const instagramCard = hasInstagram ? (
+    <section className="bg-stone-900/60 border border-stone-800/80 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden transition-all duration-300">
+      {hasReturned ? (
+        /* Return-Detected State */
+        <div className="space-y-4 animate-fadeIn">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-800/60 text-emerald-300 text-xs font-bold w-fit shadow-xs">
+            <Check className="w-4 h-4 text-emerald-400" />
+            <span>{isStepGate ? 'Step 1 Completed' : 'Followed'}</span>
+          </div>
+
+          <h2 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight leading-snug">
+            {isStepGate
+              ? "Welcome Back! You're just one step away from your wedding memories."
+              : 'Thanks for visiting our Instagram!'}
+          </h2>
+
+          <p className="text-[15px] sm:text-[16px] text-emerald-300/90 leading-relaxed font-medium">
+            Thanks for supporting our photography!
+          </p>
+
+          <div className="pt-2">
+            <a
+              href={project.instagramProfileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleInstagramClick}
+              className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl text-stone-300 hover:text-white bg-stone-800/70 hover:bg-stone-800 border border-stone-700/80 text-xs font-semibold tracking-wider uppercase transition active:scale-[0.99]"
+            >
+              <Instagram className="w-4 h-4 text-pink-400" />
+              <span>Visit Instagram Profile Again</span>
+              <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+            </a>
+          </div>
+        </div>
+      ) : (
+        /* Initial State Before Instagram */
+        <div className="space-y-4">
+          {isStepGate && (
+            <div className="flex items-center gap-3">
+              <span className="flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-rose-500 text-stone-950 font-bold text-xs shrink-0">
+                1
+              </span>
+              <span className="text-2xs font-semibold uppercase tracking-widest text-amber-400/90">
+                Step 1 of 2
+              </span>
+            </div>
+          )}
+
+          {/* Prominent Main Heading */}
+          <h2 className="text-[23px] sm:text-[28px] font-bold text-white tracking-tight leading-snug">
+            {isStepGate ? (
+              <>
+                Follow Us on Instagram to <span className="text-amber-400">Unlock Your Wedding Photos!</span>
+              </>
+            ) : (
+              <>
+                Follow Us on <span className="text-amber-400">Instagram</span>
+              </>
+            )}
+          </h2>
+
+          {/* Supporting Description */}
+          <p className="text-[16px] sm:text-[17px] text-stone-300 leading-relaxed font-normal">
+            Follow our Instagram page to support our photography and stay updated with wedding highlights.
+          </p>
+
+          {/* Guide Video (If configured) */}
+          {embedVideo && (
+            <div className="my-5 rounded-2xl overflow-hidden border border-stone-800 bg-black/60 shadow-inner">
+              {embedVideo.type === 'iframe' && (
+                <div className="relative aspect-video w-full">
+                  <iframe
+                    src={embedVideo.src}
+                    title="Follow Guide Video"
+                    className="absolute inset-0 w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              )}
+              {embedVideo.type === 'video' && (
+                <div className="relative aspect-video w-full bg-black">
+                  <video
+                    src={embedVideo.src}
+                    controls
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              {embedVideo.type === 'fallback' && (
+                <div className="p-4 text-center">
+                  <a
+                    href={embedVideo.src}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:underline"
+                  >
+                    <Play className="w-4 h-4" /> Watch follow instructions video
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Primary Instagram Action Button */}
+          <a
+            href={project.instagramProfileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handleInstagramClick}
+            className="group relative flex items-center justify-center gap-3 w-full py-4 px-6 rounded-2xl text-white font-bold text-sm sm:text-base shadow-xl transition-all duration-300 transform active:scale-[0.98] bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:from-purple-500 hover:via-pink-500 hover:to-amber-400 hover:shadow-pink-500/20 tracking-wider uppercase"
+          >
+            <Instagram className="w-5 h-5 transition-transform group-hover:scale-110" />
+            <span>{project.followButtonText || 'FOLLOW ON INSTAGRAM'}</span>
+            <ExternalLink className="w-4 h-4 opacity-75" />
+          </a>
+
+          {isStepGate && (
+            <>
+              {/* Important Return Instruction */}
+              <div className="mt-4 p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/50 text-amber-300 text-[15px] sm:text-[16px] font-bold leading-snug flex items-start sm:items-center gap-3 shadow-lg">
+                <span className="text-xl shrink-0 mt-0.5 sm:mt-0" aria-hidden="true">👉</span>
+                <span>
+                  <strong className="text-amber-200 uppercase tracking-wide">IMPORTANT:</strong> After following, come back to this page to view your wedding photos.
+                </span>
+              </div>
+
+              {/* Gentle Fallback Manual Link */}
+              {hasClickedInstagram && (
+                <div className="text-center pt-2">
+                  <button
+                    type="button"
+                    onClick={handleManualUnlock}
+                    className="text-2xs text-stone-400 hover:text-amber-400 transition underline underline-offset-2"
+                  >
+                    Already followed on Instagram? Tap here to unlock photos
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  ) : null;
+
+  const accessPhotosCard = (
+    <section
+      className={`border rounded-3xl p-5 sm:p-7 shadow-2xl space-y-4 transition-all duration-300 ${
+        canProceed
+          ? 'bg-stone-900/80 border-amber-500/40 ring-1 ring-amber-500/20 shadow-amber-950/20'
+          : 'bg-stone-900/60 border-stone-800/80'
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        {isStepGate && (
+          <span
+            className={`flex items-center justify-center w-7 h-7 rounded-full font-bold text-xs border transition-colors ${
+              canProceed
+                ? 'bg-amber-500 text-stone-950 border-amber-400 shadow-sm shadow-amber-500/50'
+                : 'bg-stone-800 text-stone-400 border-stone-700'
+            }`}
+          >
+            2
+          </span>
+        )}
+        <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
+          Access Your Wedding Photos
+        </h2>
+      </div>
+
+      <p className="text-xs sm:text-sm text-stone-400 leading-relaxed">
+        {canProceed
+          ? 'Your wedding memories are ready to view and download.'
+          : 'Follow us on Instagram first, then return here to continue.'}
+      </p>
+
+      <button
+        type="button"
+        disabled={!canProceed}
+        onClick={handleProceedToPhotos}
+        aria-disabled={!canProceed}
+        className={`w-full py-4 px-6 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all duration-300 tracking-wider uppercase ${
+          canProceed
+            ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-stone-950 shadow-xl shadow-amber-500/25 hover:brightness-110 active:scale-[0.98] cursor-pointer ring-4 ring-amber-500/30 animate-pulse'
+            : 'bg-stone-800/50 text-stone-500 cursor-not-allowed border border-stone-800/80 select-none'
+        }`}
+      >
+        <span>CONTINUE TO WEDDING PHOTOS</span>
+        <ArrowRight className="w-5 h-5 font-bold" />
+      </button>
+
+      {!canProceed && (
+        <div className="text-center pt-1">
+          <button
+            type="button"
+            onClick={handleManualUnlock}
+            className="text-2xs text-stone-500 hover:text-amber-400 transition underline underline-offset-2"
+          >
+            Already followed on Instagram? Tap here to continue
+          </button>
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <div className="min-h-screen bg-[#0d0b0a] text-stone-200 font-sans selection:bg-amber-500/30 selection:text-amber-200">
@@ -366,20 +579,23 @@ export const WeddingQrLanding = () => {
       {currentView === 'gate' && (
         <>
           {/* Hero Header with Optional Couple Cover Photo */}
-          <header className="relative pt-6 sm:pt-8 pb-6 px-4 sm:px-6 border-b border-stone-900/80">
+          <header className={`relative pt-6 sm:pt-8 pb-4 px-4 sm:px-6 ${project.coverImageUrl ? '' : 'border-b border-stone-900/80 pb-6'}`}>
             <div className="max-w-xl mx-auto">
               {project.coverImageUrl ? (
-                /* Cinematic Couple Cover Photo Presentation */
-                <div className="relative rounded-3xl overflow-hidden border border-stone-800/90 shadow-2xl bg-stone-950 aspect-[16/10] sm:aspect-[16/9] w-full flex flex-col justify-end p-5 sm:p-7 text-left group">
+                /* Bottom-Faded Borderless Couple Cover Photo Presentation */
+                <div className="relative overflow-hidden rounded-t-3xl aspect-[16/10] sm:aspect-[16/9] w-full flex flex-col justify-end p-5 sm:p-7 text-left group">
                   <img
                     src={project.coverImageUrl}
                     alt={project.name}
+                    style={{
+                      maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
+                    }}
                     className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
                     loading="eager"
                   />
-                  {/* Subtle Multi-Stop Dark Gradient for Legibility */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/75 to-transparent" />
-                  <div className="absolute inset-0 bg-radial from-transparent via-transparent to-black/40" />
+                  {/* Multi-Stop Bottom Fade into Page Background */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d0b0a] via-[#0d0b0a]/60 via-45% to-transparent" />
 
                   {/* Overlaid Header Content */}
                   <div className="relative z-10 space-y-2">
@@ -413,199 +629,27 @@ export const WeddingQrLanding = () => {
 
                   <p className="text-sm text-stone-400 font-light max-w-md mx-auto">
                     {project.description ||
-                      'Your wedding memories await! Follow our Instagram page below to unlock your event photo access.'}
+                      (isStepGate
+                        ? 'Your wedding memories await! Follow our Instagram page below to unlock your event photo access.'
+                        : 'Your wedding memories await! Access your event photos below.')}
                   </p>
                 </div>
               )}
             </div>
           </header>
 
-          <main className="max-w-xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-            {/* Step 1: Instagram Follow Card */}
-            <section className="bg-stone-900/60 border border-stone-800/80 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden transition-all duration-300">
-              {hasReturned ? (
-                /* Return-Detected State */
-                <div className="space-y-4 animate-fadeIn">
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-800/60 text-emerald-300 text-xs font-bold w-fit shadow-xs">
-                    <Check className="w-4 h-4 text-emerald-400" />
-                    <span>Step 1 Completed</span>
-                  </div>
-
-                  <h2 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight leading-snug">
-                    Welcome Back! You&apos;re just one step away from your wedding memories.
-                  </h2>
-
-                  <p className="text-[15px] sm:text-[16px] text-emerald-300/90 leading-relaxed font-medium">
-                    Thanks for supporting our photography!
-                  </p>
-
-                  <div className="pt-2">
-                    <a
-                      href={project.instagramProfileUrl || 'https://www.instagram.com/wedding_yatra_studio'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={handleInstagramClick}
-                      className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl text-stone-300 hover:text-white bg-stone-800/70 hover:bg-stone-800 border border-stone-700/80 text-xs font-semibold tracking-wider uppercase transition active:scale-[0.99]"
-                    >
-                      <Instagram className="w-4 h-4 text-pink-400" />
-                      <span>Visit Instagram Profile Again</span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-60" />
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                /* Initial State Before Instagram */
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <span className="flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-rose-500 text-stone-950 font-bold text-xs shrink-0">
-                      1
-                    </span>
-                    <span className="text-2xs font-semibold uppercase tracking-widest text-amber-400/90">
-                      Step 1 of 2
-                    </span>
-                  </div>
-
-                  {/* Prominent Main Heading */}
-                  <h2 className="text-[23px] sm:text-[28px] font-bold text-white tracking-tight leading-snug">
-                    Follow Us on Instagram to <span className="text-amber-400">Unlock Your Wedding Photos!</span>
-                  </h2>
-
-                  {/* Supporting Description */}
-                  <p className="text-[16px] sm:text-[17px] text-stone-300 leading-relaxed font-normal">
-                    Follow our Instagram page to support our photography and stay updated with wedding highlights.
-                  </p>
-
-                  {/* Guide Video (If configured) */}
-                  {embedVideo && (
-                    <div className="my-5 rounded-2xl overflow-hidden border border-stone-800 bg-black/60 shadow-inner">
-                      {embedVideo.type === 'iframe' && (
-                        <div className="relative aspect-video w-full">
-                          <iframe
-                            src={embedVideo.src}
-                            title="Follow Guide Video"
-                            className="absolute inset-0 w-full h-full"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                          />
-                        </div>
-                      )}
-                      {embedVideo.type === 'video' && (
-                        <div className="relative aspect-video w-full bg-black">
-                          <video
-                            src={embedVideo.src}
-                            controls
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      )}
-                      {embedVideo.type === 'fallback' && (
-                        <div className="p-4 text-center">
-                          <a
-                            href={embedVideo.src}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 text-xs font-semibold text-amber-400 hover:underline"
-                          >
-                            <Play className="w-4 h-4" /> Watch follow instructions video
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Primary Instagram Action Button */}
-                  <a
-                    href={project.instagramProfileUrl || 'https://www.instagram.com/wedding_yatra_studio'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={handleInstagramClick}
-                    className="group relative flex items-center justify-center gap-3 w-full py-4 px-6 rounded-2xl text-white font-bold text-sm sm:text-base shadow-xl transition-all duration-300 transform active:scale-[0.98] bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:from-purple-500 hover:via-pink-500 hover:to-amber-400 hover:shadow-pink-500/20 tracking-wider uppercase"
-                  >
-                    <Instagram className="w-5 h-5 transition-transform group-hover:scale-110" />
-                    <span>FOLLOW ON INSTAGRAM</span>
-                    <ExternalLink className="w-4 h-4 opacity-75" />
-                  </a>
-
-                  {/* Important Return Instruction */}
-                  <div className="mt-4 p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/50 text-amber-300 text-[15px] sm:text-[16px] font-bold leading-snug flex items-start sm:items-center gap-3 shadow-lg">
-                    <span className="text-xl shrink-0 mt-0.5 sm:mt-0" aria-hidden="true">👉</span>
-                    <span>
-                      <strong className="text-amber-200 uppercase tracking-wide">IMPORTANT:</strong> After following, come back to this page to view your wedding photos.
-                    </span>
-                  </div>
-
-                  {/* Gentle Fallback Manual Link */}
-                  {hasClickedInstagram && (
-                    <div className="text-center pt-2">
-                      <button
-                        type="button"
-                        onClick={handleManualUnlock}
-                        className="text-2xs text-stone-400 hover:text-amber-400 transition underline underline-offset-2"
-                      >
-                        Already followed on Instagram? Tap here to unlock photos
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {/* Step 2: Access Event Photos Card */}
-            <section
-              className={`border rounded-3xl p-5 sm:p-7 shadow-2xl space-y-4 transition-all duration-300 ${
-                hasReturned
-                  ? 'bg-stone-900/80 border-amber-500/40 ring-1 ring-amber-500/20 shadow-amber-950/20'
-                  : 'bg-stone-900/60 border-stone-800/80'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className={`flex items-center justify-center w-7 h-7 rounded-full font-bold text-xs border transition-colors ${
-                    hasReturned
-                      ? 'bg-amber-500 text-stone-950 border-amber-400 shadow-sm shadow-amber-500/50'
-                      : 'bg-stone-800 text-stone-400 border-stone-700'
-                  }`}
-                >
-                  2
-                </span>
-                <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                  Access Your Wedding Photos
-                </h2>
-              </div>
-
-              <p className="text-xs sm:text-sm text-stone-400 leading-relaxed">
-                {hasReturned
-                  ? 'Your wedding memories are ready to view and download.'
-                  : 'Follow us on Instagram first, then return here to continue.'}
-              </p>
-
-              <button
-                type="button"
-                disabled={!hasReturned}
-                onClick={handleProceedToPhotos}
-                aria-disabled={!hasReturned}
-                className={`w-full py-4 px-6 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all duration-300 tracking-wider uppercase ${
-                  hasReturned
-                    ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-stone-950 shadow-xl shadow-amber-500/25 hover:brightness-110 active:scale-[0.98] cursor-pointer ring-4 ring-amber-500/30 animate-pulse'
-                    : 'bg-stone-800/50 text-stone-500 cursor-not-allowed border border-stone-800/80 select-none'
-                }`}
-              >
-                <span>CONTINUE TO WEDDING PHOTOS</span>
-                <ArrowRight className="w-5 h-5 font-bold" />
-              </button>
-
-              {!hasReturned && (
-                <div className="text-center pt-1">
-                  <button
-                    type="button"
-                    onClick={handleManualUnlock}
-                    className="text-2xs text-stone-500 hover:text-amber-400 transition underline underline-offset-2"
-                  >
-                    Already followed on Instagram? Tap here to continue
-                  </button>
-                </div>
-              )}
-            </section>
+          <main className="max-w-xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+            {isStepGate ? (
+              <>
+                {instagramCard}
+                {accessPhotosCard}
+              </>
+            ) : (
+              <>
+                {accessPhotosCard}
+                {instagramCard}
+              </>
+            )}
           </main>
         </>
       )}
@@ -627,7 +671,7 @@ export const WeddingQrLanding = () => {
               className="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-amber-400 transition"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Follow</span>
+              <span>{isStepGate ? 'Back to Follow' : 'Back'}</span>
             </button>
 
             <span className="text-xs font-semibold text-stone-300 truncate max-w-[200px]">

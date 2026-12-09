@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
   QrCode,
   RotateCcw,
   Trash2,
+  Upload,
   Video,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -53,12 +54,17 @@ export const WeddingQrProjectForm = () => {
   const [isActive, setIsActive] = useState(true);
   const [galleryStatus, setGalleryStatus] = useState('preparing');
   const [eventCycle, setEventCycle] = useState(1);
+  const [currentCycleStartedAt, setCurrentCycleStartedAt] = useState(null);
+  const [eventCycleHistory, setEventCycleHistory] = useState([]);
 
   const [instagramProfileUrl, setInstagramProfileUrl] = useState('');
+  const [followNecessary, setFollowNecessary] = useState(true);
   const [followButtonText, setFollowButtonText] = useState('Follow on Instagram');
 
   const [guideVideoUrl, setGuideVideoUrl] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const coverInputRef = useRef(null);
 
   const [galleries, setGalleries] = useState([
     { title: 'Wedding Photos', externalUrl: '', description: '', sortOrder: 0 },
@@ -80,7 +86,10 @@ export const WeddingQrProjectForm = () => {
           setIsActive(p.isActive !== false);
           setGalleryStatus(p.galleryStatus || 'preparing');
           setEventCycle(p.eventCycle || 1);
+          setCurrentCycleStartedAt(p.currentCycleStartedAt || p.createdAt || null);
+          setEventCycleHistory(Array.isArray(p.eventCycleHistory) ? p.eventCycleHistory : []);
           setInstagramProfileUrl(p.instagramProfileUrl || '');
+          setFollowNecessary(p.followNecessary !== false);
           setFollowButtonText(p.followButtonText || 'Follow on Instagram');
           setGuideVideoUrl(p.guideVideoUrl || '');
           setCoverImageUrl(p.coverImageUrl || '');
@@ -157,14 +166,17 @@ export const WeddingQrProjectForm = () => {
 
   const handleStartNewCycle = async () => {
     const confirmCycle = window.confirm(
-      `Start a new event cycle for "${name}"?\n\nThis will increment the event cycle to #${eventCycle + 1} and set the gallery status back to "Preparing". All guest registrations collected during the previous wedding will be safely preserved in history.`
+      `Start a new event cycle for "${name}"?\n\nThis will increment the event cycle to #${eventCycle + 1}, reset current analytics counters to start fresh from today, and set the gallery status back to "Preparing". All previous cycle analytics and guest registrations remain preserved in history.`
     );
     if (!confirmCycle) return;
     try {
       const res = await weddingQrApi.startNewEventCycle(id);
+      const updated = res?.data?.project || res?.project;
       toast.success(res?.message || 'Started new event cycle!');
-      setEventCycle((prev) => prev + 1);
+      setEventCycle(updated?.eventCycle || eventCycle + 1);
       setGalleryStatus('preparing');
+      if (updated?.currentCycleStartedAt) setCurrentCycleStartedAt(updated.currentCycleStartedAt);
+      if (Array.isArray(updated?.eventCycleHistory)) setEventCycleHistory(updated.eventCycleHistory);
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to start new cycle');
     }
@@ -184,12 +196,7 @@ export const WeddingQrProjectForm = () => {
       return;
     }
 
-    if (!instagramProfileUrl.trim()) {
-      toast.error('Instagram profile URL is required');
-      return;
-    }
-
-    if (!/^https?:\/\/\S+/i.test(instagramProfileUrl.trim())) {
+    if (instagramProfileUrl.trim() && !/^https?:\/\/\S+/i.test(instagramProfileUrl.trim())) {
       toast.error('Instagram URL must start with http:// or https://');
       return;
     }
@@ -223,6 +230,7 @@ export const WeddingQrProjectForm = () => {
       isActive,
       galleryStatus,
       instagramProfileUrl: instagramProfileUrl.trim(),
+      followNecessary,
       followButtonText: followButtonText.trim() || 'Follow on Instagram',
       guideVideoUrl: guideVideoUrl.trim(),
       coverImageUrl: coverImageUrl.trim(),
@@ -340,16 +348,55 @@ export const WeddingQrProjectForm = () => {
 
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-ink-800">
-            Couple Cover Photo URL (Optional)
+            Couple Cover / Profile Photo (Optional)
           </label>
-          <Input
-            value={coverImageUrl}
-            onChange={(e) => setCoverImageUrl(e.target.value)}
-            placeholder="https://... image URL (e.g. Google Drive thumbnail, CDN or direct image URL)"
-            className="text-xs"
-          />
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              value={coverImageUrl}
+              onChange={(e) => setCoverImageUrl(e.target.value)}
+              placeholder="https://... image URL or upload directly"
+              className="text-xs flex-1"
+            />
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setUploadingCover(true);
+                try {
+                  const res = await weddingQrApi.uploadCover(file);
+                  const url = res?.data?.url || res?.url || res?.data?.asset?.url;
+                  if (url) {
+                    setCoverImageUrl(url);
+                    toast.success('Cover photo uploaded!');
+                  } else {
+                    toast.error('Upload succeeded but no image URL returned');
+                  }
+                } catch (err) {
+                  toast.error(err?.response?.data?.message || 'Failed to upload image');
+                } finally {
+                  setUploadingCover(false);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={Upload}
+              loading={uploadingCover}
+              onClick={() => coverInputRef.current?.click()}
+              className="shrink-0"
+            >
+              Upload Image
+            </Button>
+          </div>
           <p className="text-2xs text-ink-400">
-            Displays an optional couple cover photo on the public access page above or behind the couple names.
+            Paste an image link or upload directly. Displays a bottom-faded couple photo on the public access page.
           </p>
 
           {coverImageUrl && (
@@ -387,8 +434,8 @@ export const WeddingQrProjectForm = () => {
             </p>
           </div>
           <Switch
-            checked={isActive}
-            onChange={setIsActive}
+            checked={Boolean(isActive)}
+            onChange={(e) => setIsActive(e.target.checked)}
             aria-label="Toggle active status"
           />
         </div>
@@ -405,8 +452,7 @@ export const WeddingQrProjectForm = () => {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
-            label="Instagram Profile URL"
-            required
+            label="Instagram Profile URL (Optional)"
             value={instagramProfileUrl}
             onChange={(e) => setInstagramProfileUrl(e.target.value)}
             placeholder="https://instagram.com/dynamic.photography"
@@ -420,9 +466,19 @@ export const WeddingQrProjectForm = () => {
           />
         </div>
 
-        <p className="text-2xs text-ink-400">
-          Guests scanning the QR code will be prompted to follow this Instagram account before proceeding to view their photos.
-        </p>
+        <div className="flex items-center justify-between pt-2 border-t border-ink-100">
+          <div>
+            <p className="text-sm font-medium text-ink-900">Follow Necessary</p>
+            <p className="text-xs text-ink-500">
+              When ON, guests must click Instagram follow first. When OFF, &quot;Access Your Wedding Photos&quot; appears at the top and guests can proceed directly without clicking Instagram.
+            </p>
+          </div>
+          <Switch
+            checked={Boolean(followNecessary)}
+            onChange={(e) => setFollowNecessary(e.target.checked)}
+            aria-label="Toggle follow necessary"
+          />
+        </div>
       </Card>
 
       {/* 3. Follow-Guide Video (Optional) */}
@@ -500,19 +556,79 @@ export const WeddingQrProjectForm = () => {
         </div>
 
         {isEdit && (
-          <div className="pt-3 border-t border-ink-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <p className="text-2xs text-ink-500 leading-relaxed max-w-lg">
-              Reusing this common QR project for another wedding? Starting a new event cycle isolates historical registrations from previous weddings.
-            </p>
-            <Button
-              type="button"
-              size="xs"
-              variant="secondary"
-              icon={RotateCcw}
-              onClick={handleStartNewCycle}
-            >
-              Start New Event Cycle
-            </Button>
+          <div className="pt-3 border-t border-ink-100 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-2xs text-ink-500 leading-relaxed max-w-lg">
+                  Reusing this common QR project for another wedding? Starting a new event cycle isolates historical registrations &amp; starts fresh analytics from today.
+                </p>
+                {currentCycleStartedAt && (
+                  <p className="text-2xs font-medium text-ink-700">
+                    Current Cycle #{eventCycle} started on:{' '}
+                    <span className="text-brand-700 font-semibold">
+                      {new Date(currentCycleStartedAt).toLocaleString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </p>
+                )}
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                icon={RotateCcw}
+                onClick={handleStartNewCycle}
+              >
+                Start New Event Cycle
+              </Button>
+            </div>
+
+            {eventCycleHistory.length > 0 && (
+              <div className="rounded-xl bg-ink-50/70 border border-ink-100 p-3 space-y-1.5">
+                <p className="text-3xs font-bold uppercase tracking-wider text-ink-500">
+                  Event Cycle History
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[...eventCycleHistory]
+                    .sort((a, b) => b.cycle - a.cycle)
+                    .map((entry) => (
+                      <Link
+                        key={entry.cycle}
+                        to={`${CRM.weddingQrAnalytics}?projectId=${id}&cycle=${entry.cycle}`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-3xs border transition ${
+                          entry.cycle === eventCycle
+                            ? 'bg-brand-50 border-brand-200 text-brand-800 font-semibold'
+                            : 'bg-white border-ink-200 text-ink-600 hover:border-brand-300'
+                        }`}
+                      >
+                        <span>Cycle #{entry.cycle}</span>
+                        <span className="text-ink-400">·</span>
+                        <span>
+                          {new Date(entry.startedAt).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                        {entry.endedAt && (
+                          <span className="text-ink-400">
+                            →{' '}
+                            {new Date(entry.endedAt).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                            })}
+                          </span>
+                        )}
+                      </Link>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Card>
